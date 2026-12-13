@@ -1,6 +1,12 @@
-# 工作台 0.6.0：兼容、隔离与故障处理
+# 工作台 0.6.1：兼容、隔离与故障处理
 
-适用源码：0.6.0。公开发布状态以 GitHub Release 为准。本文解释当前代码契约；验证范围与安装命令见 [包内说明](../01_content/README.md)。
+适用源码：0.6.1。公开发布状态以 GitHub Release 为准。本文解释当前代码契约；验证范围与安装命令见 [包内说明](../01_content/README.md)。
+
+## 0.6.1：DSH 0.3 的身份验证与来源检查
+
+- DSH 0.3 的 WebServer 默认 `auth: "required"`，宿主验证后把 Peer 交给路由处理器。工作台私有路由与终端升级声明 `required`，有 Peer 时只认 `principal.kind === "owner"`（与宿主自己的 /api 一致）；health 与 `/api/worktable/preview-static/<token>/…` 声明 `anonymous`。无 Peer 的旧宿主仍逐请求调用 `connection.admit`，不可用时 503 拒绝。
+- 0.3 的 `webserver/authorize` 对所有路由执行来源检查：`Sec-Fetch-Site: cross-site` 或外来 Origin 一律 403。隔离网页（sandbox 不含 allow-same-origin）发出的请求必然是跨站，因此工作台在该钩子上优先处理、且只处理：匿名策略 + GET/HEAD + 预览能力前缀；去掉跨站与 Origin 标记后交给宿主 `connection.isTrustedRequest` 判断 Host，可信才放行。私有路由、其他前缀、写方法、外来 Host 均不放宽。安全模型与 0.2 相同：能力令牌随机 24 字节、只读、30 分钟闲置失效。
+- 验收：隔离网页端 0.3.0-rc.1 与 0.2.2-rc.5，真实 DSH 页面内嵌 sandbox iframe 读取同目录 JSON 成功；未登录请求私有路由 401。
 
 ## 0.6.0 改动与验证边界
 
@@ -20,7 +26,7 @@
 
 ## 兼容范围与已有证据
 
-版本声明仅覆盖 DSH **0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5**。以下区分历史候选、隔离页面与用户实际确认，不把版本声明放行等同于功能验收。
+版本声明仅覆盖 DSH **0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.1**。以下区分历史候选、隔离页面与用户实际确认，不把版本声明放行等同于功能验收。
 
 | 环境 | 已有证据 | 不能外推 |
 | --- | --- | --- |

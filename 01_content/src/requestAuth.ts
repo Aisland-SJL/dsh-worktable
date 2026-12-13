@@ -18,6 +18,20 @@ export async function requestRejection(ctx: any, req: any): Promise<number | und
   return 503
 }
 
+/**
+ * DSH 0.3+ authenticates WebServer routes itself (route `auth`, default "required") and passes the
+ * admitted Peer to the handler. When the host supplied a Peer, trust exactly that admission: owner only,
+ * the same rule the host's own /api applies. Re-running `connection.admit` on such hosts fails closed
+ * (503) and would block every request the host already verified. Older hosts pass no Peer, so we keep
+ * the per-request `connection.admit` check for them.
+ */
+export async function routeRejection(ctx: any, req: any, peer: unknown): Promise<number | undefined> {
+  if (peer !== undefined && peer !== null && typeof peer === 'object') {
+    return (peer as any).principal?.kind === 'owner' ? undefined : 403
+  }
+  return requestRejection(ctx, req)
+}
+
 export function rejectionText(status: number): string {
   return status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'Host authentication unavailable'
 }

@@ -94,6 +94,61 @@ test('Terminal denies before upgrading or starting a shell; no auth service also
     } finally {h.close()}
   }
 })
+// DSH 0.3+: the host authenticates WebServer routes itself and passes the admitted Peer to the handler.
+async function invokeAs(route, peer, body) {
+  let consumed = false
+  const req = { method: 'POST', url: route.path, headers: {}, async *[Symbol.asyncIterator](){consumed=true;yield Buffer.from(JSON.stringify(body ?? {}))} }
+  const result = { status: 0, body: '' }
+  await route.handler(req, { writeHead(s){result.status=s},end(b){result.body=b?.toString()??''} }, peer)
+  return { ...result, consumed }
+}
+test('DSH 0.3 routes declare host auth: private routes required, health and preview capabilities anonymous', () => {
+  const h = harness({ current: undefined })
+  try {
+    for (const [path, route] of h.routes) {
+      const pub = path === server.HEALTH_PATH || path.endsWith('/preview-static')
+      assert.equal(route.auth, pub ? 'anonymous' : 'required', path)
+    }
+    assert.equal(h.upgrades.get('/api/worktable/term').auth, 'required')
+  } finally { h.close() }
+})
+test('A host-admitted owner Peer is trusted even where the legacy admit check is unavailable (DSH 0.3)', async () => {
+  const h = harness({ current: undefined }), path = join(temp, 'host-peer.txt')
+  try {
+    assert.equal((await invokeAs(h.routes.get('/api/worktable/write'), owner, { path, content: 'ok' })).status, 200)
+    assert.equal(readFileSync(path, 'utf8'), 'ok')
+  } finally { h.close() }
+})
+test('A host-admitted non-owner Peer is refused before reading the body, for HTTP and the terminal', async () => {
+  const h = harness({ current: { admit: () => ({ peer: owner }) } })
+  try {
+    for (const principal of [{ kind: 'agent' }, {}, undefined]) {
+      const r = await invokeAs(h.routes.get('/api/worktable/write'), { principal }, { path: join(temp, 'nope'), content: 'x' })
+      assert.equal(r.status, 403); assert.equal(r.consumed, false)
+    }
+    let response = ''; globalThis.__wtTestUpgrade = false
+    const term = h.upgrades.get('/api/worktable/term')
+    await term.handler({ headers: {}, url: term.path }, { end(s){ response = s } }, Buffer.alloc(0), { principal: { kind: 'agent' } })
+    assert.match(response, /HTTP\/1.1 403/); assert.equal(globalThis.__wtTestUpgrade, false)
+    assert.equal(existsSync(join(temp, 'nope')), false)
+  } finally { h.close() }
+})
+test('DSH 0.3 source fence: sandboxed pages may read preview capabilities, nothing else is relaxed', () => {
+  const trusted = []
+  const connection = { isTrustedRequest: (facts) => { trusted.push(facts); return facts.headers.host === '127.0.0.1:5192' } }
+  const ctx = { get: () => connection }
+  const sandboxed = { 'sec-fetch-site': 'cross-site', origin: 'null', host: '127.0.0.1:5192' }
+  const req = (path, extra = {}) => ({ method: 'GET', url: new URL('http://127.0.0.1:5192' + path), headers: { ...sandboxed }, ...extra })
+  const admit = (request, policy = 'anonymous') => server.sandboxedPreviewAdmission(ctx, request, policy)
+  assert.deepEqual(admit(req('/api/worktable/preview-static/tok/data.json')), { kind: 'allow' })
+  assert.equal(trusted.at(-1).headers['sec-fetch-site'], undefined, 'only the cross-site markers are ignored')
+  assert.equal(trusted.at(-1).headers.host, '127.0.0.1:5192', 'the host fence still runs')
+  assert.equal(admit(req('/api/worktable/preview-static/tok/x', { headers: { ...sandboxed, host: 'evil.example' } })), undefined, 'foreign Host stays refused')
+  assert.equal(admit(req('/api/worktable/preview-static/tok/x', { method: 'POST' })), undefined)
+  assert.equal(admit(req('/api/worktable/preview-static/tok/x'), 'required'), undefined, 'private routes keep the host decision')
+  for (const path of ['/api/worktable/write', '/api/worktable/preview', '/api/worktable/health', '/api/worktable/preview-staticX/a', '/']) assert.equal(admit(req(path)), undefined, path)
+  assert.equal(server.sandboxedPreviewAdmission({ get: () => ({}) }, req('/api/worktable/preview-static/t/a'), 'anonymous'), undefined, 'no host fence API: do not guess')
+})
 test('Health discloses only status; route effects and preview grants are disposed', async () => {
   const h=harness({current:undefined})
   assert.equal((await invoke(h.routes.get(server.HEALTH_PATH),undefined,'GET')).status,200)

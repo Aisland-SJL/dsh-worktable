@@ -17,6 +17,16 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.1：DSH 0.3 兼容、全局面板打开项目、网页端文件夹浏览
+
+公开发布状态以 GitHub Release 为准。
+
+- 兼容范围精确增加 **DSH 0.3.0-rc.1**。0.3 由宿主统一验证 WebServer 路由并把 Peer 交给插件：私有路由声明 `auth: "required"`，只放行 `principal.kind === "owner"`；health 与随机只读预览能力声明 `auth: "anonymous"`。旧宿主不传 Peer，继续逐请求 `connection.admit`。
+- 0.3 对所有路由（含匿名）执行请求来源检查，隔离网页（不透明源）的请求一律被视为跨站而拒绝。工作台经宿主公开的 `webserver/authorize` 钩子，仅对 GET/HEAD 的预览能力地址忽略跨站与 Origin 标记，Host 是否可信仍由宿主 `isTrustedRequest` 判断；其他请求不变。
+- 0.3 会话根把头部与内容包在 `display: contents` 插槽外壳里；分栏引擎改为穿过单子元素的 contents 外壳再写边距，修复对话栏不收窄。
+- 打开「插件」「设置」等全局面板时点项目或控制室，会先退出面板再打开；网页端只有浏览能力时，「选择位置…」改用内置文件夹浏览窗（社区 PR #21）。
+- 验收：0.3.0-rc.1 与 0.2.2-rc.5 均在隔离网页端验证了登录后接口 200、未登录 401、控制室创建与打开、新建项目、文件管理器、隔离网页读取自身文件（真实 DSH 页面内嵌 sandbox iframe）与对话栏布局。0.3 的终端、桌面端与模型任务全链路未验收。
+
 ## 0.6.0：控制室首次引导、状态小灯与 DSH 0.2.2 兼容
 
 公开发布状态以 GitHub Release 为准。
@@ -108,7 +118,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.0/dsh-worktable-0.6.0.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.1/dsh-worktable-0.6.1.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 

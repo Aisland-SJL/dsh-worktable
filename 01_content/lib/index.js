@@ -25,6 +25,12 @@ async function requestRejection(ctx, req) {
   }
   return 503;
 }
+async function routeRejection(ctx, req, peer) {
+  if (peer !== void 0 && peer !== null && typeof peer === "object") {
+    return peer.principal?.kind === "owner" ? void 0 : 403;
+  }
+  return requestRejection(ctx, req);
+}
 function rejectionText(status) {
   return status === 401 ? "unauthorized" : status === 403 ? "forbidden" : "Host authentication unavailable";
 }
@@ -225,7 +231,7 @@ function resolveDshHomeSafe() {
   cachedDshHome = baseDshHome();
   return cachedDshHome;
 }
-var PLUGIN_VERSION = false ? "dev" : "0.6.0";
+var PLUGIN_VERSION = false ? "dev" : "0.6.1";
 var name = "dsh-worktable";
 var inject = ["webServer", "sessions"];
 var HEALTH_PATH = "/api/worktable/health";
@@ -404,8 +410,10 @@ function setupTerminal(webServer, ctx) {
   const clampDim = (v, fallback) => Math.min(1024, Math.max(2, Number.isFinite(v) ? v : fallback));
   ctx.effect(() => webServer.registerUpgrade({
     path: "/api/worktable/term",
-    handler: async (req, socket, head) => {
-      let rejected = await requestRejection(ctx, req);
+    // DSH 0.3+: host authenticates the upgrade and passes the Peer (older hosts ignore this field)
+    auth: "required",
+    handler: async (req, socket, head, peer) => {
+      let rejected = await routeRejection(ctx, req, peer);
       if (disposed) rejected = 503;
       if (rejected !== void 0) {
         socket.end(`HTTP/1.1 ${rejected} ${rejectionText(rejected)}\r
@@ -475,6 +483,40 @@ Content-Length: 0\r
     }
   }), "dsh-worktable: terminal upgrade");
 }
+function sandboxedPreviewAdmission(ctx, request, policy) {
+  if (policy !== "anonymous" || !request || typeof request !== "object") return void 0;
+  const method = String(request.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") return void 0;
+  let pathname = "";
+  try {
+    pathname = request.url instanceof URL ? request.url.pathname : new URL(String(request.url ?? ""), "http://dsh.internal").pathname;
+  } catch {
+    return void 0;
+  }
+  if (!pathname.startsWith(PREVIEW_PREFIX + "/")) return void 0;
+  let connection;
+  try {
+    connection = typeof ctx.get === "function" ? ctx.get("connection") : void 0;
+  } catch {
+    return void 0;
+  }
+  if (typeof connection?.isTrustedRequest !== "function") return void 0;
+  const headers = { ...request.headers ?? {} };
+  delete headers["sec-fetch-site"];
+  delete headers.origin;
+  try {
+    return connection.isTrustedRequest({ ...request, url: request.url instanceof URL ? request.url.href : request.url, headers }) ? { kind: "allow" } : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function allowSandboxedPreviewRequests(ctx) {
+  if (typeof ctx.on !== "function") return;
+  try {
+    ctx.on("webserver/authorize", (request, policy) => sandboxedPreviewAdmission(ctx, request, policy), true);
+  } catch {
+  }
+}
 function apply(ctx) {
   const webServer = ctx.webServer;
   if (!webServer) {
@@ -483,19 +525,24 @@ function apply(ctx) {
   }
   const previews = createPreviewFiles();
   ctx.effect(() => () => previews.clear(), "dsh-worktable: preview capabilities");
-  const register = (route, publicAsset = false) => ctx.effect(() => webServer.register({
-    ...route,
-    handler: async (req, res) => {
-      if (!publicAsset && route.path !== HEALTH_PATH) {
-        const rejected = await requestRejection(ctx, req);
-        if (rejected !== void 0) {
-          json(res, rejected, { error: rejectionText(rejected) });
-          return;
+  allowSandboxedPreviewRequests(ctx);
+  const register = (route, publicAsset = false) => {
+    const isPublic = publicAsset || route.path === HEALTH_PATH;
+    return ctx.effect(() => webServer.register({
+      ...route,
+      auth: isPublic ? "anonymous" : "required",
+      handler: async (req, res, peer) => {
+        if (!isPublic) {
+          const rejected = await routeRejection(ctx, req, peer);
+          if (rejected !== void 0) {
+            json(res, rejected, { error: rejectionText(rejected) });
+            return;
+          }
         }
+        return route.handler(req, res);
       }
-      return route.handler(req, res);
-    }
-  }), "dsh-worktable: " + route.path);
+    }), "dsh-worktable: " + route.path);
+  };
   register({
     kind: "exact",
     path: "/api/worktable/preview",
@@ -847,5 +894,6 @@ export {
   __wtLoadProbeStats,
   apply,
   inject,
-  name
+  name,
+  sandboxedPreviewAdmission
 };

@@ -6,7 +6,7 @@ import { dirname, resolve as pathResolve, sep } from 'node:path'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { requestRejection, rejectionText } from './requestAuth'
+import { routeRejection, rejectionText } from './requestAuth'
 import { createPreviewFiles, PREVIEW_PREFIX, PREVIEW_CSP } from './previewFiles'
 
 /**
@@ -232,8 +232,10 @@ function setupTerminal(webServer: any, ctx: any) {
 
   ctx.effect(() => webServer.registerUpgrade({
     path: '/api/worktable/term',
-    handler: async (req: any, socket: any, head: any) => {
-      let rejected = await requestRejection(ctx, req)
+    // DSH 0.3+: host authenticates the upgrade and passes the Peer (older hosts ignore this field)
+    auth: 'required',
+    handler: async (req: any, socket: any, head: any, peer?: unknown) => {
+      let rejected = await routeRejection(ctx, req, peer)
       if (disposed) rejected = 503
       if (rejected !== undefined) {
         socket.end(`HTTP/1.1 ${rejected} ${rejectionText(rejected)}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
@@ -273,6 +275,39 @@ function setupTerminal(webServer: any, ctx: any) {
   }), 'dsh-worktable: terminal upgrade')
 }
 
+/**
+ * DSH 0.3+ runs a request-source fence on every WebServer route, anonymous ones included: any request
+ * marked `Sec-Fetch-Site: cross-site` or with a foreign Origin is refused (403). Every request made by a
+ * sandboxed project page is exactly that (opaque origin), so on 0.3 such pages load their HTML but none
+ * of their own data/CSS/JS. We answer the host's public `webserver/authorize` hook first, and only for
+ * GET/HEAD on our anonymous, random, read-only preview capabilities: the host's own `isTrustedRequest`
+ * still decides whether the Host authority is acceptable (DNS-rebinding fence kept); we only ignore the
+ * cross-site/Origin markers that a sandboxed page cannot avoid. Everything else falls through to DSH.
+ * Older hosts never emit the event, so this is inert there.
+ */
+export function sandboxedPreviewAdmission(ctx: any, request: any, policy: unknown): { kind: 'allow' } | undefined {
+  if (policy !== 'anonymous' || !request || typeof request !== 'object') return undefined
+  const method = String(request.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && method !== 'HEAD') return undefined
+  let pathname = ''
+  try { pathname = request.url instanceof URL ? request.url.pathname : new URL(String(request.url ?? ''), 'http://dsh.internal').pathname } catch { return undefined }
+  if (!pathname.startsWith(PREVIEW_PREFIX + '/')) return undefined
+  let connection: any
+  try { connection = typeof ctx.get === 'function' ? ctx.get('connection') : undefined } catch { return undefined }
+  if (typeof connection?.isTrustedRequest !== 'function') return undefined
+  const headers: Record<string, unknown> = { ...(request.headers ?? {}) }
+  delete headers['sec-fetch-site']
+  delete headers.origin
+  try {
+    return connection.isTrustedRequest({ ...request, url: request.url instanceof URL ? request.url.href : request.url, headers }) ? { kind: 'allow' } : undefined
+  } catch { return undefined }
+}
+
+function allowSandboxedPreviewRequests(ctx: any) {
+  if (typeof ctx.on !== 'function') return
+  try { ctx.on('webserver/authorize', (request: any, policy: unknown) => sandboxedPreviewAdmission(ctx, request, policy), true) } catch {}
+}
+
 export function apply(ctx: Context) {
   const webServer = (ctx as any).webServer
   if (!webServer) {
@@ -282,17 +317,25 @@ export function apply(ctx: Context) {
 
   const previews = createPreviewFiles()
   ctx.effect(() => () => previews.clear(), 'dsh-worktable: preview capabilities')
+  allowSandboxedPreviewRequests(ctx)
   // Direct WebServer routes do NOT inherit the host's /api authentication route.
-  const register = (route: any, publicAsset = false) => ctx.effect(() => webServer.register({
-    ...route,
-    handler: async (req: any, res: any) => {
-      if (!publicAsset && route.path !== HEALTH_PATH) {
-        const rejected = await requestRejection(ctx, req)
-        if (rejected !== undefined) { json(res, rejected, { error: rejectionText(rejected) }); return }
-      }
-      return route.handler(req, res)
-    },
-  }), 'dsh-worktable: ' + route.path)
+  // DSH 0.3+ authenticates WebServer routes itself (default "required") and passes the Peer; public
+  // routes (health, random read-only preview capabilities) must say "anonymous" or sandboxed pages
+  // (no cookies) are refused. Older hosts ignore `auth` and pass no Peer → per-request admit check.
+  const register = (route: any, publicAsset = false) => {
+    const isPublic = publicAsset || route.path === HEALTH_PATH
+    return ctx.effect(() => webServer.register({
+      ...route,
+      auth: isPublic ? 'anonymous' : 'required',
+      handler: async (req: any, res: any, peer?: unknown) => {
+        if (!isPublic) {
+          const rejected = await routeRejection(ctx, req, peer)
+          if (rejected !== undefined) { json(res, rejected, { error: rejectionText(rejected) }); return }
+        }
+        return route.handler(req, res)
+      },
+    }), 'dsh-worktable: ' + route.path)
+  }
 
   register({
     kind: 'exact', path: '/api/worktable/preview',

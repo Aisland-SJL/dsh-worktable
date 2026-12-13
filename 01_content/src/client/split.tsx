@@ -700,9 +700,23 @@ function visibleHeaderIn(first: HTMLElement): HTMLElement | null {
  * - 0.1.2 无会话：root.children = [body]（无头部元素）。
  * - 空会话（blank）：头部带 headerHidden 样式（高度为 0），按「无头部」处理（顶部 = 根顶部）。
  * header 仅当存在第二个子元素且能解析出可见头部时生效；viewArea = 第二个子元素，只有一个时 = 第一个。 */
+/** DSH 0.3 wraps the conversation header/content slots in `display: contents` hosts. Such a host has no
+ *  box, so margins written to it are ignored and the chat never squeezes. Step through single-child
+ *  contents hosts to the element that actually lays out. Older hosts have no such wrappers: unchanged. */
+function boxedChild(el: HTMLElement | undefined): HTMLElement | undefined {
+  let cur = el
+  for (let i = 0; i < 4 && cur; i++) {
+    let display = ''
+    try { display = getComputedStyle(cur).display } catch { return cur }
+    if (display !== 'contents' || cur.children.length !== 1) return cur
+    cur = cur.children[0] as HTMLElement
+  }
+  return cur
+}
+
 function resolveAnchor(root: HTMLElement): { header: HTMLElement | null; viewArea: HTMLElement } {
-  const first = root.children[0] as HTMLElement | undefined
-  const second = root.children[1] as HTMLElement | undefined
+  const first = boxedChild(root.children[0] as HTMLElement | undefined)
+  const second = boxedChild(root.children[1] as HTMLElement | undefined)
   const header = !!second && !!first ? visibleHeaderIn(first) : null
   return { header, viewArea: second ?? first! }
 }

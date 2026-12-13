@@ -32,6 +32,14 @@
 - **平台边界**：Windows 网页端已测范围见 `01_content/README.md`，不宣称全功能验收；桌面已测版本与候选边界同包内 README；macOS 为实验性支持（核心文件路径代码已做跨平台适配，
   尚未真机端到端验证）。路径拼接必须走 `pathutil.ts` helper 或 Node `path` API，不手写分隔符。
 
+## 0.6.1 发布批次（2026-12-13，DSH 0.3 适配）
+
+- **DSH 0.3 由宿主验证 WebServer 路由**（route `auth` 默认 `required`），处理器第三/四个参数是宿主准入的 Peer。私有路由与终端声明 `auth:'required'`，有 Peer 时只认 `principal.kind==='owner'`（`routeRejection`）；health 与预览能力声明 `anonymous`。旧宿主不传 Peer → 仍走 `requestRejection`（`connection.admit`）。不要在 0.3 上再用 admit 复核：会 503 拒掉所有已验证请求。
+- **0.3 来源检查对匿名路由也生效**：`Sec-Fetch-Site: cross-site`/外来 Origin 一律 403，隔离网页（不透明源）的所有子请求都会被拒。只在 `webserver/authorize` 钩子（prepend）上对「匿名 + GET/HEAD + 预览能力前缀」去掉跨站标记后交给宿主 `isTrustedRequest` 判 Host（`sandboxedPreviewAdmission`）。不得扩大到其他路由或写方法。
+- **0.3 会话根插槽外壳是 `display: contents`**：分栏锚点必须穿过单子元素 contents 外壳（`boxedChild`），否则边距无效、对话栏不收窄。
+- 社区 PR #21 已合并：全局面板打开时先 `layout.selectPanel(null)` 再挂分栏；网页端 browse-only 选择器改用内置 `FolderBrowserModal`。
+- 测试 DSH 新版本：npm 装到隔离目录（`npm install @deepseek-ai/dsh@<ver> --prefix <dir>`），需要 PATH 上有 pnpm（可用桌面端 `resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs` 做 shim）；版本未进 engines 时用 `dsh plugin allow-version … --accept-risk` 只在隔离 DSH_HOME 里豁免。隔离网页需在真实 DSH 页面里内嵌 sandbox iframe 验证（headless Edge + CDP），`file://` 外壳会被来源检查误判。
+
 ## 0.6.0 发布批次（用户 2026-11-19 定案）
 
 - 兼容精确增加 DSH 0.2.2-rc.1（社区 PR #18）与 0.2.2-rc.5（用户在官方 Windows Desktop 实测）。DSH 发版很快，每个新 rc 都要单独验证后再加入 engines.dsh。
