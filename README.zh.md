@@ -4,7 +4,7 @@
 
 **DeepSeek Harness 的 agent 项目工作台**——侧边栏「应用抽屉」把每个项目变成可停靠的窗口，再加一个实时监控所有项目的内置「控制室」。
 
-> 当前版本 **0.6.1**：兼容 DSH **0.3.0-rc.1**（采用宿主统一的登录验证、隔离网页窗口可读取自身文件、对话栏布局适配）；打开「插件」「设置」等全局页面时也能直接打开项目；网页端系统选择窗不可用时改用内置文件夹浏览窗。此前 0.6.0：控制室首次引导（新建专属对话或用已有对话，默认 Worktable 文件夹）、项目文件夹跟随绑定对话、自定义窗口默认新建对话并标出对话归属、侧栏状态小灯改为圆圈（蓝色呼吸 / 绿色本轮结束 / 黄色需要判断），并精确兼容 DSH **0.2.2-rc.1 / 0.2.2-rc.5**。公开发布状态以 [GitHub Releases](https://github.com/Aisland-SJL/dsh-worktable/releases) 为准。
+> 当前版本 **0.6.2**：打开一个项目时切到另一个项目不再跳回旧对话；归档的对话在项目绑定里视同已删除；控制室引导新建对话时与 DSH 自己的 New Session 一样复用空白对话；不自带背景的网页在窗口里不再变黑（感谢 PR #14）。此前 0.6.1：兼容 DSH **0.3.0-rc.1**（采用宿主统一的登录验证、隔离网页窗口可读取自身文件、对话栏布局适配）；打开「插件」「设置」等全局页面时也能直接打开项目；网页端系统选择窗不可用时改用内置文件夹浏览窗。此前 0.6.0：控制室首次引导（新建专属对话或用已有对话，默认 Worktable 文件夹）、项目文件夹跟随绑定对话、自定义窗口默认新建对话并标出对话归属、侧栏状态小灯改为圆圈（蓝色呼吸 / 绿色本轮结束 / 黄色需要判断），并精确兼容 DSH **0.2.2-rc.1 / 0.2.2-rc.5**。公开发布状态以 [GitHub Releases](https://github.com/Aisland-SJL/dsh-worktable/releases) 为准。
 
 > 兼容声明仅覆盖 Windows 下已测的 **DSH 0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.1**，各环境的验证范围不同。0.2.2-rc.5 由用户在官方 Windows Desktop 上确认主要界面与交互；0.2.2-rc.1 只做了隔离 web profile 的安装、冷启动、health 路由、启动清单与工厂门禁检查。网页端与模型任务全链路未在本版重新验收。0.1.x 不在本版支持范围。0.6.0 保留 0.5.0 引入的接口身份校验、网页隔离、预览读取限制和布局修复。浏览器存储、登录、WebGL 贴图及标注自动取字可能受隔离影响，证据与边界见 [兼容与安全说明](docs/compatibility-and-security.md)。
 
@@ -55,7 +55,7 @@
 
 ---
 
-## 快速开始（v0.6.1）
+## 快速开始（v0.6.2）
 
 当前兼容声明仅列 **DSH 0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.1**，不支持旧 0.1.x。Windows 网页端与桌面端的具体证据分别见[兼容说明](docs/compatibility-and-security.md)。升级前备份重要数据并核对其他插件；目标版本是否已发布，以 GitHub Releases 为准。
 
@@ -85,7 +85,7 @@
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将安装目录占位符替换为实际位置，在 PowerShell 执行，再手动重新打开：
 
 ```powershell
-& "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.1/dsh-worktable-0.6.1.tgz"
+& "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.2/dsh-worktable-0.6.2.tgz"
 ```
 
 必须使用桌面端自带 CLI 与 `desktop` profile，不用不固定版本的 npx 或网页 CLI 代替。保留实际 DSH_HOME；即便共用会话数据目录，网页与桌面来源的项目/布局/媒体也不会自动同步。

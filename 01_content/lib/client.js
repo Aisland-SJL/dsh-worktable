@@ -7919,7 +7919,9 @@ var css = xterm_default + "\n" + [
   ".dsh-wt_annotOk:hover{background:#1d9a55;color:#fff}",
   ".dsh-wt_annotNo:hover{background:#c0392b;color:#fff}",
   ".dsh-wt_collapseBtnCollapsed{color:var(--dsw-alias-label-secondary,#9aa4b2)}",
-  ".dsh-wt_paneFrame{flex:1;width:100%;border:0;background:#010409;min-height:0}",
+  // 白底 = 普通浏览器标签页的默认画布：不给 html/body 设背景的页面（如 Swagger /docs）透出的是这层底色，
+  // 深色底会把它们整页染黑（社区 PR #14 定位）。自带背景的页面不受影响。
+  ".dsh-wt_paneFrame{flex:1;width:100%;border:0;background:#fff;min-height:0}",
   // iframe 内容标签：容器 + 右上角常驻刷新按钮
   ".dsh-wt_tabRefresh{flex:none;width:14px;height:14px;padding:0;border:none;border-radius:3px;background:transparent;color:var(--dsw-alias-label-tertiary,#6e7683);font-size:10px;line-height:1;cursor:pointer}",
   ".dsh-wt_tabRefresh:hover{color:var(--dsw-alias-state-accent-primary,#4f8ef7);background:var(--dsw-alias-fill-l1,rgba(255,255,255,.08))}",
@@ -9208,7 +9210,25 @@ function SandboxedFrame(props) {
 }
 
 // src/client/changelog.ts
-var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.1
+var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.2
+
+\u{1F527} \u5207\u6362\u9879\u76EE\u4E0D\u518D\u8DF3\u8D70\u3001\u5F52\u6863\u5BF9\u8BDD\u4E0D\u518D\u7ED1\u5B9A\u3001\u7A97\u53E3\u7F51\u9875\u4E0D\u518D\u53D8\u9ED1
+
+\u3010\u5207\u6362\u9879\u76EE\u3011\u4E00\u4E2A\u9879\u76EE\u5F00\u7740\u65F6\u70B9\u53E6\u4E00\u4E2A\u9879\u76EE\uFF0C\u8FC7\u53BB\u753B\u9762\u53EF\u80FD\u5148\u8DF3\u56DE\u65E7\u5BF9\u8BDD\u3001\u518D\u628A\u65B0\u9879\u76EE\u4E5F\u5173\u6389\uFF1B\u73B0\u5728\u4F1A\u76F4\u63A5\u5207\u5230\u65B0\u9879\u76EE\u548C\u5B83\u7ED1\u5B9A\u7684\u5BF9\u8BDD\uFF0C\u5173\u6389\u540E\u4ECD\u56DE\u5230\u6700\u521D\u7684\u5BF9\u8BDD\u3002
+
+\u3010\u5F52\u6863\u7684\u5BF9\u8BDD\u3011\u9879\u76EE\u7ED1\u5B9A\u7684\u5BF9\u8BDD\u88AB\u5F52\u6863\u540E\uFF0C\u89C6\u4E3A\u5DF2\u5931\u6548\uFF08\u548C\u5220\u9664\u4E00\u6837\uFF09\uFF0C\u4E0D\u4F1A\u518D\u8DF3\u5230\u4E00\u4E2A\u5728\u5217\u8868\u91CC\u627E\u4E0D\u5230\u7684\u5BF9\u8BDD\uFF1B\u63A7\u5236\u5BA4\u4F1A\u91CD\u65B0\u5F15\u5BFC\u4F60\u7ED1\u5B9A\u3002
+
+\u3010\u63A7\u5236\u5BA4\u65B0\u5EFA\u5BF9\u8BDD\u3011\u5728\u63A7\u5236\u5BA4\u5F15\u5BFC\u91CC\u9009\u300C\u65B0\u5EFA\u4E13\u5C5E\u5BF9\u8BDD\u300D\u65F6\uFF0C\u4E0E DSH \u81EA\u5DF1\u7684 New Session \u4E00\u6837\u590D\u7528\u6587\u4EF6\u5939\u91CC\u7684\u7A7A\u767D\u5BF9\u8BDD\uFF0C\u91CD\u590D\u8BBE\u7F6E\u4E0D\u518D\u5806\u51FA\u4E00\u4E32\u7A7A\u5BF9\u8BDD\u3002
+
+\u3010\u7A97\u53E3\u91CC\u7684\u7F51\u9875\u53D8\u9ED1\u3011\u4E0D\u81EA\u5E26\u80CC\u666F\u8272\u7684\u7F51\u9875\uFF08\u4F8B\u5982 FastAPI \u7684 /docs\uFF09\u5728\u5DE5\u4F5C\u53F0\u7A97\u53E3\u91CC\u8FC7\u53BB\u4F1A\u6574\u9875\u53D8\u9ED1\uFF1B\u73B0\u5728\u548C\u666E\u901A\u6D4F\u89C8\u5668\u6807\u7B7E\u9875\u4E00\u6837\u663E\u793A\u767D\u5E95\uFF08\u611F\u8C22\u793E\u533A PR #14 \u5B9A\u4F4D\uFF09\u3002
+
+\u3010\u9884\u89C8\u51FA\u9519\u65F6\u7684\u63D0\u793A\u3011\u9879\u76EE\u7F51\u9875\u8BFB\u53D6\u6587\u4EF6\u5931\u8D25\u65F6\uFF0C\u9875\u9762\u73B0\u5728\u80FD\u770B\u5230\u771F\u5B9E\u539F\u56E0\uFF08\u5DF2\u8FC7\u671F\u3001\u4E0D\u5B58\u5728\uFF09\uFF0C\u4E0D\u518D\u53EA\u663E\u793A Failed to fetch\u3002
+
+\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+\u6B64\u524D\u7248\u672C\u8BF4\u660E\uFF08v0.6.1\uFF09
+
+\u66F4\u65B0\u516C\u544A \xB7 v0.6.1
 
 \u{1F527} DSH 0.3 \u517C\u5BB9\u3001\u5168\u5C40\u9762\u677F\u6253\u5F00\u9879\u76EE\u4E0E\u7F51\u9875\u7AEF\u9009\u6587\u4EF6\u5939
 
@@ -9388,7 +9408,7 @@ var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.1
 \u30103.1 \u6587\u5B57\u4E0E\u7EC6\u8282\u6253\u78E8\u3011\u5168\u5C40\u5B57\u4F53\u4E0E\u5B57\u53F7\u7EDF\u4E00\u4F18\u5316\u3001\u4E0B\u62C9\u9762\u677F\u73BB\u7483\u5316\u4E0E\u5BF9\u9F50\u3001\u83DC\u5355\u70B9\u9009\u540E\u4FDD\u6301\u6253\u5F00\u4FBF\u4E8E\u8FDE\u7EED\u9884\u89C8\u3001\u6309\u94AE\u63CF\u8FB9\u4E0E\u60AC\u505C\u53CD\u9988\u7B49\u4EA4\u4E92\u7EC6\u8282\uFF1B\u540C\u65F6\u4FEE\u590D\u4E86\u591A\u9879\u4F53\u9A8C\u95EE\u9898\uFF08\u7167\u7247\u4E0A\u4F20\u6E05\u6670\u5EA6\u3001\u80CC\u666F\u7F51\u683C\u7EBF\u5728\u7167\u7247\u6A21\u5F0F\u4E0B\u4E0D\u751F\u6548\u3001\u6D45\u8272\u4E3B\u9898\u4E0B\u5DE5\u4F5C\u72B6\u6001\u5149\u6548\u4E0D\u53EF\u89C1\u7B49\uFF09\u3002`;
 
 // src/client/updateCheck.ts
-var LOCAL_VERSION = false ? "dev" : "0.6.1";
+var LOCAL_VERSION = false ? "dev" : "0.6.2";
 var UPDATE_REPO = "Aisland-SJL/dsh-worktable";
 var K_UPDATE_CHECK = "dsh.worktable.updateCheck.v1";
 var K_LAST_CHECK = "dsh.worktable.lastUpdateCheck.v1";
@@ -22864,10 +22884,45 @@ function WorktableSection(props) {
     const norm = (p) => p.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
     return norm(a) === norm(b);
   }
-  function isStaleBinding(snapshot, sid) {
+  function isStaleBinding(snapshot, sid, archived) {
     if (!sid) return false;
+    if (Array.isArray(archived) && archived.includes(sid)) return true;
     if (!snapshot || snapshot.phase !== "ready" || !snapshot.byId) return false;
     return !Object.prototype.hasOwnProperty.call(snapshot.byId, sid);
+  }
+  function archivedSessionIds() {
+    try {
+      const list2 = sessionBridge?.workspaces?.list?.getSnapshot?.()?.archivedSessionIds;
+      return Array.isArray(list2) ? list2.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function bindingStale(sid) {
+    let snap = null;
+    try {
+      snap = sessionBridge?.list?.getSnapshot?.();
+    } catch {
+    }
+    return isStaleBinding(snap, sid, archivedSessionIds());
+  }
+  async function startBlankSession(dir) {
+    const b = sessionBridge;
+    let ui = null;
+    try {
+      ui = typeof clientCtx?.get === "function" ? clientCtx.get("uiWorkspace") : null;
+    } catch {
+    }
+    if (typeof ui?.connectWorkspace === "function" && typeof b?.workspaces?.create === "function") {
+      const view2 = await b.workspaces.create({ path: dir });
+      const workspaceId = view2?.workspaceId ?? view2?.id;
+      if (typeof workspaceId === "string" && workspaceId) {
+        const sid = await ui.connectWorkspace(workspaceId);
+        if (typeof sid === "string" && sid) return sid;
+      }
+    }
+    if (!b || typeof b.sessions?.create !== "function") throw new Error("sessions unavailable");
+    return createHostSession(b.sessions, b.workspaces, { cwd: dir }, "auto");
   }
   function buildCustomLayoutPrompt(req) {
     return [
@@ -22897,6 +22952,9 @@ function WorktableSection(props) {
   const openSplit = (0, import_react4.useCallback)((spec) => {
     engineIdsRef.current.add(spec.id);
     const target = projects.views[spec.id] ?? spec;
+    const replacing = splitStore.active && !!splitStore.spec && splitStore.spec.id !== spec.id;
+    const originalPrev = replacing ? projectAttachRef.sessionId : null;
+    if (replacing) suppressRestoreRef.current = true;
     const finishOpen = () => {
       if (splitStore.active && splitStore.spec?.id === spec.id) {
         let prev = null;
@@ -22904,10 +22962,11 @@ function WorktableSection(props) {
           prev = currentSessionOf(sessionBridge?.list?.getSnapshot?.()) || null;
         } catch {
         }
-        projectAttachRef.sessionId = prev;
-        projectAttachRef.attached = projectsRef.current.projects.bindings[spec.id] ?? prev;
+        projectAttachRef.sessionId = replacing && originalPrev ? originalPrev : prev;
         const bound2 = projectsRef.current.projects.bindings[spec.id];
+        projectAttachRef.attached = bound2 ?? prev;
         if (bound2) {
+          if (bound2 !== prev) markPluginSessionOpen(bound2);
           try {
             openHostSession(clientCtx, sessionBridge?.sessions, bound2);
           } catch {
@@ -23008,12 +23067,7 @@ function WorktableSection(props) {
   const consoleReady = () => {
     const sid = projectsRef.current.projects.bindings[CONSOLE_ID];
     if (!sid) return false;
-    let snap = null;
-    try {
-      snap = sessionBridge?.list?.getSnapshot?.();
-    } catch {
-    }
-    if (isStaleBinding(snap, sid)) {
+    if (bindingStale(sid)) {
       setProjectBinding(CONSOLE_ID, null);
       return false;
     }
@@ -23083,7 +23137,7 @@ function WorktableSection(props) {
       }
       stage = "session";
       const dir = typeof d.path === "string" && d.path ? d.path : folder;
-      const sessionId = await createHostSession(b.sessions, b.workspaces, { cwd: dir }, "auto");
+      const sessionId = await startBlankSession(dir);
       await ensureSessionPreset(sessionId);
       await ensureSessionModel(sessionId);
       markPluginSessionOpen(sessionId);
@@ -24272,12 +24326,7 @@ function WorktableSection(props) {
         ] }),
         (() => {
           const sid = projects.bindings[bindPick.id];
-          let snap = null;
-          try {
-            snap = sessionBridge?.list?.getSnapshot?.();
-          } catch {
-          }
-          const stale = isStaleBinding(snap, sid);
+          const stale = bindingStale(sid);
           if (!sid || stale) {
             return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "dsh-wt_bindConvRow dsh-wt_bindConvRowNone", title: t("bind.tipUnbound"), onClick: () => setBindListOpen((v) => !v), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "dsh-wt_bindNoneText", children: [
               stale ? t("bind.staleConv") : t("bind.unbound"),

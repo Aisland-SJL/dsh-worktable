@@ -1598,11 +1598,48 @@ function samePath(a: string, b: string): boolean {
   return norm(a) === norm(b)
 }
 
-/** 绑定的对话是否已不存在（被删除）。只在宿主会话目录已就绪时判定，加载中一律视为仍有效，避免误清绑定。 */
-function isStaleBinding(snapshot: any, sid: string | undefined | null): boolean {
+/** 绑定的对话是否已失效：被删除，或被归档（宿主里归档的对话仍在会话列表里，只是进了 archivedSessionIds；
+ *  用户把归档当删除，项目不能再跳到一个他找不到的对话）。会话目录加载中一律视为有效，避免误清绑定。 */
+function isStaleBinding(snapshot: any, sid: string | undefined | null, archived?: readonly string[] | null): boolean {
   if (!sid) return false
+  if (Array.isArray(archived) && archived.includes(sid)) return true
   if (!snapshot || snapshot.phase !== 'ready' || !snapshot.byId) return false
   return !Object.prototype.hasOwnProperty.call(snapshot.byId, sid)
+}
+
+/** 宿主已归档的会话 id（新版宿主在工作区快照上；旧宿主没有则为空） */
+function archivedSessionIds(): string[] {
+  try {
+    const list = sessionBridge?.workspaces?.list?.getSnapshot?.()?.archivedSessionIds
+    return Array.isArray(list) ? list.filter((x: unknown): x is string => typeof x === 'string') : []
+  } catch { return [] }
+}
+
+/** 绑定是否失效（删除或归档）：读宿主当前快照 */
+function bindingStale(sid: string | undefined | null): boolean {
+  let snap: any = null
+  try { snap = sessionBridge?.list?.getSnapshot?.() } catch {}
+  return isStaleBinding(snap, sid, archivedSessionIds())
+}
+
+/** 在文件夹里「开始新对话」，与 DSH 自己的 New Session 一致：注册/复用该文件夹的工作区，
+ *  再用 uiWorkspace.connectWorkspace 取该工作区里可复用的空白对话（没有才新建）。用户打字时消息就进这个对话，
+ *  编号不变，所以绑定它 = 绑定用户之后真正说话的那个对话；重复设置也不会堆出一串空对话。
+ *  旧宿主没有该接口时退回 createHostSession。 */
+async function startBlankSession(dir: string): Promise<string> {
+  const b = sessionBridge
+  let ui: any = null
+  try { ui = typeof clientCtx?.get === 'function' ? clientCtx.get('uiWorkspace') : null } catch {}
+  if (typeof ui?.connectWorkspace === 'function' && typeof b?.workspaces?.create === 'function') {
+    const view = await b.workspaces.create({ path: dir })
+    const workspaceId = view?.workspaceId ?? view?.id
+    if (typeof workspaceId === 'string' && workspaceId) {
+      const sid = await ui.connectWorkspace(workspaceId)
+      if (typeof sid === 'string' && sid) return sid
+    }
+  }
+  if (!b || typeof b.sessions?.create !== 'function') throw new Error('sessions unavailable')
+  return createHostSession(b.sessions, b.workspaces, { cwd: dir }, 'auto')
 }
 
 /** 自定义布局提示词模板（复制到剪贴板，可发给任意 dsh 会话让 agent 实现）。
@@ -1639,15 +1676,25 @@ function buildCustomLayoutPrompt(req: string): string {
   const openSplit = useCallback((spec: LayoutSpec) => {
     engineIdsRef.current.add(spec.id)
     const target = projects.views[spec.id] ?? spec
+    // 项目 A 开着时打开项目 B：引擎会先关 A。关 A 默认「回切到打开 A 之前的对话」，
+    // 这一跳与随后切到 B 的对话并发，后到者会把画面带回旧对话，联动规则再把 B 也关掉（画面弹走）。
+    // 所以替换时不回切；最初那个对话继续留作「关掉项目后回到哪里」。
+    const replacing = splitStore.active && !!splitStore.spec && splitStore.spec.id !== spec.id
+    const originalPrev = replacing ? projectAttachRef.sessionId : null
+    if (replacing) suppressRestoreRef.current = true
     const finishOpen = () => {
       if (splitStore.active && splitStore.spec?.id === spec.id) {
         // 记录打开前会话（关项目时回切）与该项目「归属会话」（切到别的会话 = 自动关项目）
         let prev: string | null = null
         try { prev = currentSessionOf(sessionBridge?.list?.getSnapshot?.()) || null } catch {}
-        projectAttachRef.sessionId = prev
-        projectAttachRef.attached = projectsRef.current.projects.bindings[spec.id] ?? prev
+        projectAttachRef.sessionId = replacing && originalPrev ? originalPrev : prev
         const bound = projectsRef.current.projects.bindings[spec.id]
-        if (bound) { try { openHostSession(clientCtx, sessionBridge?.sessions, bound) } catch {} }
+        projectAttachRef.attached = bound ?? prev
+        if (bound) {
+          // 插件自己切到项目的对话：联动规则不得把这次切换当成「用户切走」而关项目（已在该对话上则无需标记）
+          if (bound !== prev) markPluginSessionOpen(bound)
+          try { openHostSession(clientCtx, sessionBridge?.sessions, bound) } catch {}
+        }
         ackProjectNotify(spec.id)
         // 读取失败保留 pending 供下次打开重试；成功挂载后才由 loader 清除。
         for (const pending of Object.values(pendingMountRef.current)) {
@@ -1709,9 +1756,7 @@ function buildCustomLayoutPrompt(req: string): string {
   const consoleReady = (): boolean => {
     const sid = projectsRef.current.projects.bindings[CONSOLE_ID]
     if (!sid) return false
-    let snap: any = null
-    try { snap = sessionBridge?.list?.getSnapshot?.() } catch {}
-    if (isStaleBinding(snap, sid)) { setProjectBinding(CONSOLE_ID, null); return false }
+    if (bindingStale(sid)) { setProjectBinding(CONSOLE_ID, null); return false }
     return true
   }
 
@@ -1775,7 +1820,7 @@ function buildCustomLayoutPrompt(req: string): string {
       }
       stage = 'session'
       const dir = typeof d.path === 'string' && d.path ? d.path : folder
-      const sessionId = await createHostSession(b.sessions, b.workspaces, { cwd: dir }, 'auto')
+      const sessionId = await startBlankSession(dir)
       await ensureSessionPreset(sessionId) // 管理对话同样应用部署默认预设
       await ensureSessionModel(sessionId) // 管理对话同样修复失效 provider
       markPluginSessionOpen(sessionId)
@@ -2879,9 +2924,7 @@ function buildCustomLayoutPrompt(req: string): string {
             </div>
             {(() => {
               const sid = projects.bindings[bindPick.id]
-              let snap: any = null
-              try { snap = sessionBridge?.list?.getSnapshot?.() } catch {}
-              const stale = isStaleBinding(snap, sid)
+              const stale = bindingStale(sid)
               if (!sid || stale) {
                 return (
                   <button type="button" className="dsh-wt_bindConvRow dsh-wt_bindConvRowNone" title={t('bind.tipUnbound')} onClick={() => setBindListOpen((v) => !v)}>

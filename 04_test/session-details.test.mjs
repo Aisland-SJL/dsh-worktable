@@ -237,6 +237,47 @@ test('blank-session restriction only applies to explicit Ungrouped on the retain
   assert.equal(blankSessionNeedsWorkspace(null, 'none'), false)
 })
 
+/** 真实的 startBlankSession 源码；clientCtx 不提供 uiWorkspace 时走 createHostSession 退路 */
+function makeStartBlank(bridge, clientCtx = null) {
+  return sourceFunction(indexSource, 'async function startBlankSession(', '\n}\n', 'startBlankSession', { sessionBridge: bridge, clientCtx, createHostSession })
+}
+
+test('new conversations reuse the folder blank through DSH connectWorkspace, like DSH own New Session', async () => {
+  const calls = []
+  const bridge = {
+    sessions: { using() {}, async create() { calls.push('sessions.create'); return 'should-not-be-used' } },
+    workspaces: { async create(o) { calls.push(['workspace', o.path]); return { workspaceId: 'ws-9' } } },
+  }
+  const ui = { async connectWorkspace(id) { calls.push(['connect', id]); return 'existing-blank' } }
+  const start = makeStartBlank(bridge, { get: (name) => (name === 'uiWorkspace' ? ui : undefined) })
+  assert.equal(await start('C:\\Data\\Worktable'), 'existing-blank')
+  assert.deepEqual(calls, [['workspace', 'C:\\Data\\Worktable'], ['connect', 'ws-9']], 'must not create a fresh empty session when DSH can reuse its blank')
+})
+
+test('without connectWorkspace (older hosts) a new conversation falls back to the host helper', async () => {
+  const calls = []
+  const bridge = {
+    sessions: { using() {}, async create(o) { calls.push(['create', { ...o }]); return 'fresh' } },
+    workspaces: { async create(o) { calls.push(['workspace', o.path]); return { workspaceId: 'ws-1' } } },
+  }
+  assert.equal(await makeStartBlank(bridge, { get: () => undefined })('C:\\Data'), 'fresh')
+  assert.deepEqual(calls, [['workspace', 'C:\\Data'], ['create', { workspaceId: 'ws-1' }]])
+})
+
+test('an archived conversation counts as gone, even though the host still lists it', () => {
+  const isStale = sourceFunction(indexSource, 'function isStaleBinding(', '\n}\n', 'isStaleBinding', {})
+  const snap = { phase: 'ready', byId: { a: {} } }
+  assert.equal(isStale(snap, 'a', ['a']), true)
+  assert.equal(isStale(snap, 'a', []), false)
+  assert.equal(isStale({ phase: 'loading' }, 'a', ['a']), true, 'archive list is authoritative even while sessions load')
+})
+
+test('embedded pages without their own background get a normal white canvas (PR #14)', () => {
+  const styles = readFileSync(new URL('../01_content/src/client/styles.ts', import.meta.url), 'utf8')
+  const rule = styles.match(/\.dsh-wt_paneFrame\{[^}]*\}/)?.[0] ?? ''
+  assert.match(rule, /background:#fff[;}]/, 'a dark frame background shows through transparent pages and turns them black')
+})
+
 const isAbsFixture = (p) => /^[A-Za-z]:[\\/]/.test(p) || p.startsWith('\\\\') || p.startsWith('/')
 const tFixture = (key, vars) => key + (vars?.msg ? ':' + vars.msg : '')
 
@@ -251,7 +292,7 @@ function controlRoomFixture({ modern = true, folder = 'C:\\Users\\fixture\\Workt
     return { ok: mkdir.status < 300, status: mkdir.status, json: async () => mkdir.body }
   }
   const create = sourceFunction(indexSource, '  const bindConsoleNew = async () => {', '\n\n  /** 引导弹窗主按钮', 'bindConsoleNew', {
-    sessionBridge: { sessions, workspaces }, fetch, isAbs: isAbsFixture, t: tFixture,
+    sessionBridge: { sessions, workspaces }, fetch, isAbs: isAbsFixture, t: tFixture, startBlankSession: makeStartBlank({ sessions, workspaces }),
     createHostSession, consoleFolder: folder, CONSOLE_ID: 'wt-console',
     setConsoleBusy: (value) => effects.push(['busy', value]), setConsoleErr: (value) => errors.push(value),
     ensureSessionPreset: async () => effects.push('preset'), ensureSessionModel: async () => effects.push('model'), markPluginSessionOpen: () => effects.push('mark'),

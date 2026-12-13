@@ -356,11 +356,16 @@ export function apply(ctx: Context) {
     handler: async (req: any, res: any) => {
       // A sandboxed document has an opaque origin. It can read only this capability's
       // static directory, without credentials; it cannot pass the host API admission.
-      if (req.method !== 'GET' && req.method !== 'HEAD') { json(res, 405, { error: 'method not allowed' }); return }
+      // 隔离页面是不透明源：错误响应也必须带 ACAO，否则页面只看到 TypeError: Failed to fetch，看不到真实原因（过期/不存在）
+      const fail = (status: number, error: string) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' })
+        res.end(JSON.stringify({ error }))
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') { fail(405, 'method not allowed'); return }
       try {
         const parts = new URL(req.url ?? '/', 'http://dsh.internal').pathname.slice(PREVIEW_PREFIX.length + 1).split('/').map(decodeURIComponent)
         const file = await previews.file(parts.shift() ?? '', parts.filter(Boolean), req.method === 'HEAD')
-        if (!file) { json(res, 404, { error: 'preview unavailable; refresh to reopen' }); return }
+        if (!file) { fail(404, 'preview unavailable; refresh to reopen'); return }
         const ext = (file.path.split('.').pop() || '').toLowerCase()
         res.writeHead(200, {
           'content-type': FILE_TYPES[ext] ?? 'application/octet-stream',
@@ -369,7 +374,7 @@ export function apply(ctx: Context) {
           'access-control-allow-origin': '*',
         })
         res.end(file.data)
-      } catch (err: any) { json(res, err?.status === 413 ? 413 : 404, { error: err?.status === 413 ? 'file too large' : 'preview unavailable' }) }
+      } catch (err: any) { fail(err?.status === 413 ? 413 : 404, err?.status === 413 ? 'file too large' : 'preview unavailable') }
     },
   }, true)
 

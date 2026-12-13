@@ -17,6 +17,17 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.2：项目切换、归档对话与窗口网页底色
+
+公开发布状态以 GitHub Release 为准。
+
+- 项目 A 开着时打开项目 B：不再先回切到打开 A 之前的对话（该回切与切到 B 的对话并发，会把画面带回旧对话并连带关闭 B）；B 关闭后仍回到最初的对话。插件自己切到项目绑定对话时先 `markPluginSessionOpen`，联动规则不会误判为用户切走。
+- 绑定失效判定加入宿主 `workspaces.list` 快照的 `archivedSessionIds`：归档的对话视同删除（控制室重新引导、绑定弹窗显示失效）。
+- 控制室引导「新建专属对话」改为 `workspaces.create` + `uiWorkspace.connectWorkspace`，复用该文件夹的空白对话；旧宿主退回 `createHostSession`。
+- `.dsh-wt_paneFrame` 底色由 `#010409` 改为 `#fff`（等同普通标签页画布）：不给 html/body 设背景的页面不再透出深色底而变黑。定位来自社区 PR #14（@tjwsain）。
+- 预览能力路由的错误响应（405/404/413）也带 `Access-Control-Allow-Origin: *`，隔离页面能读到真实状态。
+- 验收：隔离网页端 DSH 0.2.2-rc.5 实测项目 A→B 切换停留在 B 的对话、关闭后回到最初对话；浅色主题下无背景页面为白底。新增 5 项回归（空白对话复用 2、归档判定 1、窗口底色 1、预览错误 ACAO 1）。
+
 ## 0.6.1：DSH 0.3 兼容、全局面板打开项目、网页端文件夹浏览
 
 公开发布状态以 GitHub Release 为准。
@@ -118,7 +129,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.1/dsh-worktable-0.6.1.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.2/dsh-worktable-0.6.2.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 

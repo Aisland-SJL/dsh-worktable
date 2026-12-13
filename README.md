@@ -4,7 +4,7 @@
 
 **An agent-project workbench for DeepSeek Harness** — a sidebar app drawer that turns every project into dockable windows, plus a built-in control room that watches them all in real time.
 
-> Version **0.6.1**: compatibility with DSH **0.3.0-rc.1** (uses the host-verified login, sandboxed project pages can read their own files again, chat column layout fixed); projects now open while a global panel such as Plugins or Settings is showing; an in-app folder browser when the web host has no native picker. Earlier, 0.6.0: a first-run setup for the control room (create a dedicated conversation or use an existing one; defaults to a `Worktable` folder), project folders that follow the bound conversation, custom windows that default to a new conversation and label which project owns each conversation, and redesigned sidebar status dots (blue breathing / green run ended / yellow needs you). Adds exact compatibility with DSH **0.2.2-rc.1 / 0.2.2-rc.5**. Publication status follows [GitHub Releases](https://github.com/Aisland-SJL/dsh-worktable/releases).
+> Version **0.6.2**: switching between open projects no longer bounces back to the old conversation; archived conversations count as gone for project bindings; the control-room setup reuses the folder's blank conversation like DSH's own New Session; embedded pages without their own background no longer turn black (thanks to PR #14). Earlier, 0.6.1: compatibility with DSH **0.3.0-rc.1** (uses the host-verified login, sandboxed project pages can read their own files again, chat column layout fixed); projects now open while a global panel such as Plugins or Settings is showing; an in-app folder browser when the web host has no native picker. Earlier, 0.6.0: a first-run setup for the control room (create a dedicated conversation or use an existing one; defaults to a `Worktable` folder), project folders that follow the bound conversation, custom windows that default to a new conversation and label which project owns each conversation, and redesigned sidebar status dots (blue breathing / green run ended / yellow needs you). Adds exact compatibility with DSH **0.2.2-rc.1 / 0.2.2-rc.5**. Publication status follows [GitHub Releases](https://github.com/Aisland-SJL/dsh-worktable/releases).
 
 > Compatibility is limited to the tested DSH versions **0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.1** on Windows; coverage varies by environment. 0.2.2-rc.5 was confirmed by the user on the official Windows Desktop for the main screens and interactions; for 0.2.2-rc.1 only the isolated web-profile install, cold start, health route, boot manifest and client factory gate were checked. The Web build and full model-task flows were not re-accepted in this release. DSH 0.1.x is outside this release’s support range. Version 0.6.0 retains the identity checks, page isolation, preview limits and layout fixes introduced in 0.5.0. Embedded storage, login, WebGL textures and automatic annotation text extraction can be affected. See [compatibility and security](docs/compatibility-and-security.md) for evidence and limits.
 
@@ -55,7 +55,7 @@
 
 ---
 
-## Quick start (v0.6.1)
+## Quick start (v0.6.2)
 
 The current compatibility declaration lists only DSH **0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.1**; DSH 0.1.x is not supported. The [compatibility guide](docs/compatibility-and-security.md) separates Windows Web checks from Desktop evidence. Back up important data and check other plugins before upgrading; use GitHub Releases to confirm that the requested version is published.
 
@@ -85,7 +85,7 @@ The current compatibility declaration lists only DSH **0.2.0-rc.2 / 0.2.1-rc.3 /
 Save your tasks, fully exit the app from its menu/tray (closing the window is not enough), replace the installation-directory placeholder, run in PowerShell, then reopen the app manually:
 
 ```powershell
-& "<Desktop installation directory>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.1/dsh-worktable-0.6.1.tgz"
+& "<Desktop installation directory>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.2/dsh-worktable-0.6.2.tgz"
 ```
 
 Use the Desktop-bundled CLI and `desktop` profile, not an unpinned npx or Web CLI. Preserve the actual DSH_HOME. Browser-local projects/layouts/media do not automatically sync between Web and Desktop origins, even when sessions share one data home.

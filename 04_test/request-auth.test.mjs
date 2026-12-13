@@ -180,8 +180,10 @@ test('Only an authenticated owner can mint a preview; a capability is read-only 
     assert.match(r.headers['content-security-policy'],/sandbox allow-scripts/)
     assert.doesNotMatch(r.headers['content-security-policy'],/allow-same-origin/)
     assert.equal(r.headers['referrer-policy'],'no-referrer');assert.equal(r.headers['access-control-allow-origin'],'*')
-    assert.equal((await invoke(route,{},'POST',url)).status,405)
+    const denied=await invoke(route,{},'POST',url)
+    assert.equal(denied.status,405);assert.equal(denied.headers['access-control-allow-origin'],'*','sandboxed pages must be able to read error statuses')
     await invoke(h.routes.get('/api/worktable/preview'),{revoke:grant.token})
-    assert.equal((await invoke(route,undefined,'GET',url)).status,404)
+    const gone=await invoke(route,undefined,'GET',url)
+    assert.equal(gone.status,404);assert.equal(gone.headers['access-control-allow-origin'],'*');assert.match(gone.body,/preview unavailable/)
   } finally {h.close()}
 })

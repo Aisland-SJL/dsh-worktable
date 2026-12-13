@@ -231,7 +231,7 @@ function resolveDshHomeSafe() {
   cachedDshHome = baseDshHome();
   return cachedDshHome;
 }
-var PLUGIN_VERSION = false ? "dev" : "0.6.1";
+var PLUGIN_VERSION = false ? "dev" : "0.6.2";
 var name = "dsh-worktable";
 var inject = ["webServer", "sessions"];
 var HEALTH_PATH = "/api/worktable/health";
@@ -573,15 +573,19 @@ function apply(ctx) {
     kind: "prefix",
     path: PREVIEW_PREFIX,
     handler: async (req, res) => {
+      const fail = (status, error) => {
+        res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" });
+        res.end(JSON.stringify({ error }));
+      };
       if (req.method !== "GET" && req.method !== "HEAD") {
-        json(res, 405, { error: "method not allowed" });
+        fail(405, "method not allowed");
         return;
       }
       try {
         const parts = new URL(req.url ?? "/", "http://dsh.internal").pathname.slice(PREVIEW_PREFIX.length + 1).split("/").map(decodeURIComponent);
         const file = await previews.file(parts.shift() ?? "", parts.filter(Boolean), req.method === "HEAD");
         if (!file) {
-          json(res, 404, { error: "preview unavailable; refresh to reopen" });
+          fail(404, "preview unavailable; refresh to reopen");
           return;
         }
         const ext = (file.path.split(".").pop() || "").toLowerCase();
@@ -595,7 +599,7 @@ function apply(ctx) {
         });
         res.end(file.data);
       } catch (err) {
-        json(res, err?.status === 413 ? 413 : 404, { error: err?.status === 413 ? "file too large" : "preview unavailable" });
+        fail(err?.status === 413 ? 413 : 404, err?.status === 413 ? "file too large" : "preview unavailable");
       }
     }
   }, true);
