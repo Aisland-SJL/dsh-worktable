@@ -9210,7 +9210,17 @@ function SandboxedFrame(props) {
 }
 
 // src/client/changelog.ts
-var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.2
+var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.3
+
+\u{1F527} \u5BF9\u8BDD\u5217\u8868\u4E0E\u4FA7\u680F\u4E00\u81F4
+
+\u3010\u7ED1\u5B9A\u5BF9\u8BDD / \u53D1\u9001\u5230\u5BF9\u8BDD\u3011\u9009\u62E9\u5BF9\u8BDD\u7684\u5217\u8868\u8FC7\u53BB\u4F1A\u591A\u51FA\u4FA7\u680F\u91CC\u770B\u4E0D\u5230\u7684\u5BF9\u8BDD\uFF1A\u4ECE\u672A\u5F00\u59CB\u8FC7\u7684\u7A7A\u767D\u5BF9\u8BDD\uFF0C\u6216\u5DF2\u7ECF\u4E0D\u5B58\u5728\u3001\u53EA\u663E\u793A\u6210 session-xxx \u7684\u5BF9\u8BDD\u3002\u73B0\u5728\u5217\u8868\u4E0E DSH \u4FA7\u680F\u663E\u793A\u7684\u5B8C\u5168\u4E00\u81F4\uFF1B\u5F53\u524D\u6253\u5F00\u7684\u65B0\u5BF9\u8BDD\u4ECD\u7136\u53EF\u4EE5\u9009\uFF08\u611F\u8C22\u793E\u533A issue #22 \u5B9A\u4F4D\u5E76\u7ED9\u51FA\u4FEE\u6CD5\uFF09\u3002
+
+\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+\u6B64\u524D\u7248\u672C\u8BF4\u660E\uFF08v0.6.2\uFF09
+
+\u66F4\u65B0\u516C\u544A \xB7 v0.6.2
 
 \u{1F527} \u5207\u6362\u9879\u76EE\u4E0D\u518D\u8DF3\u8D70\u3001\u5F52\u6863\u5BF9\u8BDD\u4E0D\u518D\u7ED1\u5B9A\u3001\u7A97\u53E3\u7F51\u9875\u4E0D\u518D\u53D8\u9ED1
 
@@ -9408,7 +9418,7 @@ var CHANGELOG_V030 = `\u66F4\u65B0\u516C\u544A \xB7 v0.6.2
 \u30103.1 \u6587\u5B57\u4E0E\u7EC6\u8282\u6253\u78E8\u3011\u5168\u5C40\u5B57\u4F53\u4E0E\u5B57\u53F7\u7EDF\u4E00\u4F18\u5316\u3001\u4E0B\u62C9\u9762\u677F\u73BB\u7483\u5316\u4E0E\u5BF9\u9F50\u3001\u83DC\u5355\u70B9\u9009\u540E\u4FDD\u6301\u6253\u5F00\u4FBF\u4E8E\u8FDE\u7EED\u9884\u89C8\u3001\u6309\u94AE\u63CF\u8FB9\u4E0E\u60AC\u505C\u53CD\u9988\u7B49\u4EA4\u4E92\u7EC6\u8282\uFF1B\u540C\u65F6\u4FEE\u590D\u4E86\u591A\u9879\u4F53\u9A8C\u95EE\u9898\uFF08\u7167\u7247\u4E0A\u4F20\u6E05\u6670\u5EA6\u3001\u80CC\u666F\u7F51\u683C\u7EBF\u5728\u7167\u7247\u6A21\u5F0F\u4E0B\u4E0D\u751F\u6548\u3001\u6D45\u8272\u4E3B\u9898\u4E0B\u5DE5\u4F5C\u72B6\u6001\u5149\u6548\u4E0D\u53EF\u89C1\u7B49\uFF09\u3002`;
 
 // src/client/updateCheck.ts
-var LOCAL_VERSION = false ? "dev" : "0.6.2";
+var LOCAL_VERSION = false ? "dev" : "0.6.3";
 var UPDATE_REPO = "Aisland-SJL/dsh-worktable";
 var K_UPDATE_CHECK = "dsh.worktable.updateCheck.v1";
 var K_LAST_CHECK = "dsh.worktable.lastUpdateCheck.v1";
@@ -21926,11 +21936,29 @@ function lastTextOf(sid) {
   }
   return "";
 }
+function hostArchivedSessionIds() {
+  try {
+    const list2 = sessionBridge?.workspaces?.list?.getSnapshot?.()?.archivedSessionIds;
+    return Array.isArray(list2) ? list2.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function sessionListed(sid, byId, current, archived, subKids, ready) {
+  if (subKids.has(sid) || archived.includes(sid)) return false;
+  const row = byId[sid];
+  if (row === void 0 || row === null) return !ready;
+  if (row.origin === "subagent" || row.origin === "side") return false;
+  if (row.blank === true && sid !== current) return false;
+  return true;
+}
 async function fetchSessionGroups() {
   try {
     const snap = sessionBridge?.list?.getSnapshot?.();
     const byId = snap?.byId ?? {};
     const current = currentSessionOf(snap);
+    const ready = snap?.phase === "ready";
+    const hostArchived = hostArchivedSessionIds();
     const subKids = /* @__PURE__ */ new Set();
     try {
       const map2 = snap?.subagentsByParent ?? {};
@@ -21950,7 +21978,8 @@ async function fetchSessionGroups() {
       const r = await fetch("/api/worktable/workspaces");
       const d = await r.json();
       const order = Array.isArray(d?.global?.workspaceIds) ? d.global.workspaceIds : [];
-      const archived = Array.isArray(d?.global?.archivedSessionIds) ? d.global.archivedSessionIds : [];
+      const archived = [...Array.isArray(d?.global?.archivedSessionIds) ? d.global.archivedSessionIds : [], ...hostArchived];
+      const listed = (sid) => sessionListed(sid, byId, current, archived, subKids, ready);
       const table2 = d?.tables?.workspaces ?? {};
       const accounted = /* @__PURE__ */ new Set();
       const groups = order.map((wid) => {
@@ -21959,17 +21988,17 @@ async function fetchSessionGroups() {
         return {
           title: table2[wid]?.title ?? wid,
           path: typeof table2[wid]?.path === "string" ? table2[wid].path : "",
-          sessions: sessIds.filter((sid) => !archived.includes(sid) && !subKids.has(sid)).map(mk)
+          sessions: sessIds.filter(listed).map(mk)
         };
       }).filter((g) => g.sessions.length > 0);
       const allIds = Array.isArray(snap?.ids) ? snap.ids : [];
-      const ungrouped = allIds.filter((sid) => !accounted.has(sid) && !archived.includes(sid) && !subKids.has(sid));
+      const ungrouped = allIds.filter((sid) => !accounted.has(sid) && listed(sid));
       const withUngrouped = ungrouped.length > 0 ? [{ title: "\u672A\u5206\u7EC4", sessions: ungrouped.map(mk) }, ...groups] : groups;
       if (withUngrouped.length > 0) return { groups: withUngrouped, current };
     } catch {
     }
     const ids = Array.isArray(snap?.ids) ? snap.ids : [];
-    return { groups: [{ title: "", sessions: ids.filter((x) => !subKids.has(x)).map(mk) }], current };
+    return { groups: [{ title: "", sessions: ids.filter((x) => sessionListed(x, byId, current, hostArchived, subKids, ready)).map(mk) }], current };
   } catch {
     return { groups: [], current: "" };
   }

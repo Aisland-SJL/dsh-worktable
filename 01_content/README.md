@@ -17,6 +17,14 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.3：对话列表与宿主侧栏一致
+
+公开发布状态以 GitHub Release 为准。
+
+- 绑定对话弹窗、控制室选对话、自定义窗口与「发送到对话」共用的 `fetchSessionGroups` 改用与宿主 `sessionVisible` 相同的规则（新增模块级 `sessionListed`）：子代理/旁路会话不列；`blank`（从未开始一轮）的会话只保留当前打开的那条；归档的不列（`workspace.json` 与宿主 `workspaces.list` 快照两处合并）；会话目录 `phase === 'ready'` 后查无此 id 的孤儿 id 不列，加载中不做这项判定。工作区分组、未分组和平铺回退三处同一规则，只剩被过滤掉的会话的工作区整组隐藏。问题与修法来自社区 issue #22（@qiukrkr）。
+- 新增模块级 `hostArchivedSessionIds`：组件内的 `archivedSessionIds` 在模块级取不到（index.tsx 组件函数体无缩进，看起来像顶层）；开发中曾误调用它，测试注入替身时通过、真实页面却抛错被吞成空列表。为此新增守护测试：列表相关的模块级函数不得调用只在 `WorktableSection` 内定义的函数。
+- 验收：隔离网页端 DSH 0.2.2-rc.5 中，board-data 文件夹的绑定列表由 3 条降为与侧栏一致的 2 条，当前打开的空白对话仍可选。新增 3 项回归（可见规则 1、真实 fetchSessionGroups 三个分支 1、作用域守护 1）。
+
 ## 0.6.2：项目切换、归档对话与窗口网页底色
 
 公开发布状态以 GitHub Release 为准。
@@ -129,7 +137,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.2/dsh-worktable-0.6.2.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.3/dsh-worktable-0.6.3.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 

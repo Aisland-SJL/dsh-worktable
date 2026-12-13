@@ -1,6 +1,16 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.6.2'
-export const CHANGELOG_V030 = `更新公告 · v0.6.2
+export const CHANGELOG_VERSION = 'v0.6.3'
+export const CHANGELOG_V030 = `更新公告 · v0.6.3
+
+🔧 对话列表与侧栏一致
+
+【绑定对话 / 发送到对话】选择对话的列表过去会多出侧栏里看不到的对话：从未开始过的空白对话，或已经不存在、只显示成 session-xxx 的对话。现在列表与 DSH 侧栏显示的完全一致；当前打开的新对话仍然可以选（感谢社区 issue #22 定位并给出修法）。
+
+───────
+
+此前版本说明（v0.6.2）
+
+更新公告 · v0.6.2
 
 🔧 切换项目不再跳走、归档对话不再绑定、窗口网页不再变黑
 

@@ -624,12 +624,35 @@ function lastTextOf(sid: string): string {
   return ''
 }
 
+/** 宿主已归档的会话 id（模块级；组件内另有同义的 archivedSessionIds，模块级函数取不到它） */
+function hostArchivedSessionIds(): string[] {
+  try {
+    const list = sessionBridge?.workspaces?.list?.getSnapshot?.()?.archivedSessionIds
+    return Array.isArray(list) ? list.filter((x: unknown): x is string => typeof x === 'string') : []
+  } catch { return [] }
+}
+
+/** 某个会话能否出现在「绑定对话 / 发送到已有对话」列表里：与宿主侧栏的 sessionVisible 同一规则——
+ *  子代理/旁路会话不列；还没开始过一轮的空白会话（blank）只保留当前打开的那条；归档的不列；
+ *  会话目录已就绪却查无此 id（workspace.json 里的孤儿 id）也不列，否则会显示成一串打不开的 session-xxx。
+ *  目录还在加载时不做「查无此 id」判定，避免误把整张列表清空。 */
+function sessionListed(sid: string, byId: Record<string, any>, current: string, archived: readonly string[], subKids: ReadonlySet<string>, ready: boolean): boolean {
+  if (subKids.has(sid) || archived.includes(sid)) return false
+  const row = byId[sid]
+  if (row === undefined || row === null) return !ready
+  if (row.origin === 'subagent' || row.origin === 'side') return false
+  if (row.blank === true && sid !== current) return false
+  return true
+}
+
 /** 会话分组列表（模块级，供自定义窗会话选择与对话绑定弹窗共用） */
 async function fetchSessionGroups(): Promise<{ groups: { title: string; sessions: { id: string; title: string; isCurrent: boolean }[] }[]; current: string }> {
   try {
     const snap = sessionBridge?.list?.getSnapshot?.()
     const byId = snap?.byId ?? {}
     const current = currentSessionOf(snap)
+    const ready = snap?.phase === 'ready'
+    const hostArchived = hostArchivedSessionIds()
     // 子代理会话（后台产生的，用户面板看不到）排除
     const subKids = new Set<string>()
     try {
@@ -651,7 +674,8 @@ async function fetchSessionGroups(): Promise<{ groups: { title: string; sessions
       const r = await fetch('/api/worktable/workspaces')
       const d = await r.json()
       const order: string[] = Array.isArray(d?.global?.workspaceIds) ? d.global.workspaceIds : []
-      const archived: string[] = Array.isArray(d?.global?.archivedSessionIds) ? d.global.archivedSessionIds : []
+      const archived: string[] = [...(Array.isArray(d?.global?.archivedSessionIds) ? d.global.archivedSessionIds : []), ...hostArchived]
+      const listed = (sid: string) => sessionListed(sid, byId, current, archived, subKids, ready)
       const table = d?.tables?.workspaces ?? {}
       const accounted = new Set<string>()
       const groups = order
@@ -661,22 +685,20 @@ async function fetchSessionGroups(): Promise<{ groups: { title: string; sessions
           return {
             title: (table[wid]?.title ?? wid) as string,
             path: (typeof table[wid]?.path === 'string' ? table[wid].path : '') as string,
-            sessions: sessIds
-              .filter((sid) => !archived.includes(sid) && !subKids.has(sid))
-              .map(mk),
+            sessions: sessIds.filter(listed).map(mk),
           }
         })
         .filter((g) => g.sessions.length > 0)
       const allIds: string[] = Array.isArray(snap?.ids) ? snap.ids : []
-      const ungrouped = allIds.filter((sid) => !accounted.has(sid) && !archived.includes(sid) && !subKids.has(sid))
+      const ungrouped = allIds.filter((sid) => !accounted.has(sid) && listed(sid))
       const withUngrouped = ungrouped.length > 0
         ? [{ title: '未分组', sessions: ungrouped.map(mk) }, ...groups]
         : groups
       if (withUngrouped.length > 0) return { groups: withUngrouped, current }
     } catch {}
-    // 回退：平铺（排除子代理）
+    // 回退：平铺（同一可见规则）
     const ids: string[] = Array.isArray(snap?.ids) ? snap.ids : []
-    return { groups: [{ title: '', sessions: ids.filter((x) => !subKids.has(x)).map(mk) }], current }
+    return { groups: [{ title: '', sessions: ids.filter((x) => sessionListed(x, byId, current, hostArchived, subKids, ready)).map(mk) }], current }
   } catch { return { groups: [], current: '' } }
 }
 

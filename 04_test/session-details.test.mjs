@@ -272,6 +272,56 @@ test('an archived conversation counts as gone, even though the host still lists 
   assert.equal(isStale({ phase: 'loading' }, 'a', ['a']), true, 'archive list is authoritative even while sessions load')
 })
 
+test('binding lists follow the host sidebar visibility rule (issue #22)', () => {
+  const listed = sourceFunction(indexSource, 'function sessionListed(', '\n}\n', 'sessionListed', {})
+  const byId = { real: {}, blank: { blank: true }, cur: { blank: true }, sub: { origin: 'subagent' }, side: { origin: 'side' }, arch: {} }
+  const kids = new Set(['kid'])
+  const ok = (sid, ready = true) => listed(sid, { ...byId, kid: {} }, 'cur', ['arch'], kids, ready)
+  assert.equal(ok('real'), true)
+  assert.equal(ok('blank'), false, 'a never-started blank conversation is hidden by the host')
+  assert.equal(ok('cur'), true, 'the blank conversation currently open stays, so a new chat can be bound')
+  for (const sid of ['sub', 'side', 'arch', 'kid']) assert.equal(ok(sid), false, sid)
+  assert.equal(ok('session-orphan'), false, 'an id the host no longer knows must not show up as session-xxx')
+  assert.equal(ok('session-orphan', false), true, 'while the catalog is loading, nothing is dropped for being unknown')
+})
+
+test('actual fetchSessionGroups hides blank, orphan and archived conversations in every branch (issue #22)', async () => {
+  const listed = sourceFunction(indexSource, 'function sessionListed(', '\n}\n', 'sessionListed', {})
+  const snap = { phase: 'ready', ids: ['real', 'blank', 'cur', 'loose', 'looseBlank'], byId: {
+    real: { title: 'Real' }, blank: { blank: true, title: 'Worktable' }, cur: { blank: true, title: 'Now' }, loose: { title: 'Loose' }, looseBlank: { blank: true } } }
+  // 模块级函数只能用模块级帮手：从源码取真实的 hostArchivedSessionIds，而不是注入一个替身
+  // （之前注入替身时测试通过，真实页面里却因为调到了组件内部的同名函数而整张列表变空）
+  const bridge = { list: { getSnapshot: () => snap }, workspaces: { list: { getSnapshot: () => ({ archivedSessionIds: ['hostArchived'] }) } } }
+  const hostArchived = sourceFunction(indexSource, 'function hostArchivedSessionIds(', '\n}\n', 'hostArchivedSessionIds', { sessionBridge: bridge })
+  const make = (fetchImpl) => sourceFunction(indexSource, 'async function fetchSessionGroups(', '\n}\n', 'fetchSessionGroups', {
+    sessionBridge: bridge, currentSessionOf: () => 'cur',
+    sessionListed: listed, hostArchivedSessionIds: hostArchived, fetch: fetchImpl,
+  })
+  const workspaces = { global: { workspaceIds: ['w1', 'w2'], archivedSessionIds: [] }, tables: { workspaces: {
+    w1: { title: 'Worktable', sessionIds: ['real', 'blank', 'cur', 'session-orphan', 'hostArchived'] },
+    w2: { title: 'Only blanks', sessionIds: ['looseBlank'] } } } }
+  const grouped = await make(async () => ({ json: async () => workspaces }))()
+  assert.deepEqual(JSON.parse(JSON.stringify(grouped.groups.map((g) => [g.title, g.sessions.map((s) => s.id)]))), [['未分组', ['loose']], ['Worktable', ['real', 'cur']]],
+    'blank, orphan and archived rows are gone, and a workspace holding only blanks disappears')
+  const flat = await make(async () => { throw new Error('offline') })()
+  assert.deepEqual(JSON.parse(JSON.stringify(flat.groups[0].sessions.map((s) => s.id))), ['real', 'cur', 'loose'], 'the flat fallback applies the same rule')
+})
+
+test('module-level session list never calls helpers that only exist inside the WorktableSection component', () => {
+  // index.tsx 的组件函数体没有缩进，组件里的 function 看起来像模块级，其实取不到；调用它会抛错并被吞成空列表
+  const src = indexSource.replace(/\r\n/g, '\n')
+  const compStart = src.indexOf('\nfunction WorktableSection(')
+  assert.ok(compStart > 0)
+  const componentLocal = new Set([...src.slice(compStart).matchAll(/\n(?:async )?function (\w+)\(/g)].map((m) => m[1]))
+  for (const fn of ['async function fetchSessionGroups(', 'function sessionListed(', 'function hostArchivedSessionIds(']) {
+    const start = src.indexOf('\n' + fn)
+    assert.ok(start > 0 && start < compStart, fn + ' must stay module-level')
+    const body = src.slice(start, src.indexOf('\n}\n', start))
+    const calls = [...body.matchAll(/\b(\w+)\(/g)].map((m) => m[1]).filter((name) => componentLocal.has(name) && !body.includes('function ' + name + '('))
+    assert.deepEqual(calls, [], fn + ' calls component-local helpers: ' + calls.join(', '))
+  }
+})
+
 test('embedded pages without their own background get a normal white canvas (PR #14)', () => {
   const styles = readFileSync(new URL('../01_content/src/client/styles.ts', import.meta.url), 'utf8')
   const rule = styles.match(/\.dsh-wt_paneFrame\{[^}]*\}/)?.[0] ?? ''
