@@ -166,7 +166,9 @@ export const css = xtermCss + '\n' + [
   '.dsh-wt_annotOk:hover{background:#1d9a55;color:#fff}',
   '.dsh-wt_annotNo:hover{background:#c0392b;color:#fff}',
   '.dsh-wt_collapseBtnCollapsed{color:var(--dsw-alias-label-secondary,#9aa4b2)}',
-  '.dsh-wt_paneFrame{flex:1;width:100%;border:0;background:#010409;min-height:0}',
+  // 白底 = 普通浏览器标签页的默认画布：不给 html/body 设背景的页面（如 Swagger /docs）透出的是这层底色，
+  // 深色底会把它们整页染黑（社区 PR #14 定位）。自带背景的页面不受影响。
+  '.dsh-wt_paneFrame{flex:1;width:100%;border:0;background:#fff;min-height:0}',
   // iframe 内容标签：容器 + 右上角常驻刷新按钮
   '.dsh-wt_tabRefresh{flex:none;width:14px;height:14px;padding:0;border:none;border-radius:3px;background:transparent;color:var(--dsw-alias-label-tertiary,#6e7683);font-size:10px;line-height:1;cursor:pointer}',
   '.dsh-wt_tabRefresh:hover{color:var(--dsw-alias-state-accent-primary,#4f8ef7);background:var(--dsw-alias-fill-l1,rgba(255,255,255,.08))}',
