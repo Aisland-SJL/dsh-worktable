@@ -307,6 +307,20 @@ test('actual fetchSessionGroups hides blank, orphan and archived conversations i
   assert.deepEqual(JSON.parse(JSON.stringify(flat.groups[0].sessions.map((s) => s.id))), ['real', 'cur', 'loose'], 'the flat fallback applies the same rule')
 })
 
+test('closing a project because a global page opened does not switch conversations back', () => {
+  const open = sourceFunction(indexSource, 'function globalPanelOpen(', '\n}\n', 'globalPanelOpen', {})
+  const ctxWith = (layout) => ({ get: (name) => (name === 'layout' ? layout : undefined) })
+  const info = (activePanelId) => ({ panelInfo: { getSnapshot: () => ({ activePanelId }) } })
+  assert.equal(open(ctxWith(info('plugins'))), true)
+  assert.equal(open(ctxWith(info(null))), false, 'the conversation is showing')
+  assert.equal(open(ctxWith({ selectPanel() {} })), false, 'a host without panelInfo keeps the old behaviour')
+  assert.equal(open(ctxWith(undefined)), false)
+  assert.equal(open({ get() { throw new Error('not injected') } }), false)
+  const src = indexSource.replace(/\r\n/g, '\n')
+  const restore = src.slice(src.indexOf('useEffect(() => splitStore.subscribe('))
+  assert.match(restore.slice(0, 900), /if \(!suppressRestoreRef\.current && !globalPanelOpen\(clientCtx\)\) \{/)
+})
+
 test('module-level session list never calls helpers that only exist inside the WorktableSection component', () => {
   // index.tsx 的组件函数体没有缩进，组件里的 function 看起来像模块级，其实取不到；调用它会抛错并被吞成空列表
   const src = indexSource.replace(/\r\n/g, '\n')

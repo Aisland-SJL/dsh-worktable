@@ -1,6 +1,18 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.6.3'
-export const CHANGELOG_V030 = `更新公告 · v0.6.3
+export const CHANGELOG_VERSION = 'v0.6.4'
+export const CHANGELOG_V030 = `更新公告 · v0.6.4
+
+🔧 支持 DSH 0.3.0-rc.2
+
+【DSH 0.3.0-rc.2】DSH 更新到 0.3.0-rc.2 后会拒绝加载 0.6.3，看起来像工作台消失了。装上 0.6.4 即可恢复；项目、布局和绑定保存在原来的浏览器或桌面端里，不受影响。
+
+【打开「插件」等页面】项目或控制室开着时点「插件」「自动化任务」，过去要点两次才打得开，现在点一次就行。
+
+───────
+
+此前版本说明（v0.6.3）
+
+更新公告 · v0.6.3
 
 🔧 对话列表与侧栏一致
 

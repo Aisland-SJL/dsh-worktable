@@ -849,6 +849,15 @@ function markPluginSessionOpen(sessionId: string) {
 }
 let lastSessionScopeId = ''
 
+/** 宿主当前是否停在「插件」「自动化任务」等全局页面上（layout.panelInfo.activePanelId 非空）。
+ *  宿主没有这个接口时返回 false，沿用原来的行为。 */
+function globalPanelOpen(ctx: any): boolean {
+  try {
+    const id = ctx?.get?.('layout')?.panelInfo?.getSnapshot?.()?.activePanelId
+    return typeof id === 'string' && id !== ''
+  } catch { return false }
+}
+
 /** 会话作用域快照（模块级；apply 里订阅 ctx.sessions.list 写入，组件与引擎只读） */
 const sessionScopeStore: {
   snapshot: { sessionId: string; cwd: string; jobs: any[]; subagents: any[] } | null
@@ -1457,7 +1466,8 @@ function WorktableSection(props: any) {
   useEffect(() => splitStore.subscribe(() => {
     setActiveSplitId(splitStore.active && splitStore.spec ? splitStore.spec.id : null)
     if (!splitStore.active) {
-      if (!suppressRestoreRef.current) {
+      // 因打开全局页面而关项目时不回切：切会话会把用户刚点开的页面又关掉，要点两次才打得开
+      if (!suppressRestoreRef.current && !globalPanelOpen(clientCtx)) {
         const prev = projectAttachRef.sessionId
         if (prev) { try { openHostSession(clientCtx, sessionBridge?.sessions, prev) } catch {} }
       }

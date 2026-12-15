@@ -17,6 +17,15 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.4：支持 DSH 0.3.0-rc.2、全局页面一次点开
+
+公开发布状态以 GitHub Release 为准。
+
+- 兼容范围精确增加 **DSH 0.3.0-rc.2**（2026-12-14 起为 npm 默认版本）。0.6.3 的 `engines.dsh` 不含 rc.2，宿主会直接拒绝安装和加载；rc.1 → rc.2 的 webserver、layout、workspace、session 包没有影响本插件的代码变化。
+- 项目或控制室开着时打开「插件」「自动化任务」等全局页面：分栏因会话根卸载而关闭，随后的「回切到打开前的对话」会把刚打开的页面又关掉，要点两次才打得开。现在关闭时若宿主 `layout.panelInfo.activePanelId` 非空就不回切（新增模块级 `globalPanelOpen`）；宿主没有该接口时沿用原行为。
+- 验收（隔离网页端）：0.3.0-rc.2 上验证了登录后接口 200、未登录 401、控制室首次引导与打开、新建四格项目、文件/终端/浏览器/自定义窗口打开、隔离网页读取自身文件、项目切换、重启后项目仍在、全局页面一次点开；0.2.2-rc.5 上回归控制室绑定、打开、关闭与全局页面。桌面端与模型任务全链路未在本版重新验收。新增 1 项回归。
+- 已知问题（0.6.4 之前就有，留待后续版本）：文件与终端窗口使用当前对话的文件夹，而不是项目自己的文件夹；打开宿主右侧栏时，分栏会盖住对话。
+
 ## 0.6.3：对话列表与宿主侧栏一致
 
 公开发布状态以 GitHub Release 为准。
@@ -137,7 +146,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.3/dsh-worktable-0.6.3.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.4/dsh-worktable-0.6.4.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 
