@@ -59,9 +59,17 @@
 
 当前兼容声明为 **DSH 0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 / 0.2.2-rc.1 / 0.2.2-rc.5** 与整个 **0.3 系列**（0.3.0-rc.1 起、0.4 之前，其中 rc.1、rc.2、rc.4 实测过），不支持旧 0.1.x。Windows 网页端与桌面端的具体证据分别见[兼容说明](docs/compatibility-and-security.md)。升级前备份重要数据并核对其他插件；目标版本是否已发布，以 GitHub Releases 为准。
 
-1. **安装**（二选一）：
+1. **安装**（任选一种）：
 
-   **A · 一行命令（推荐）** —— 直接安装 GitHub Release 的安装包，无需 Git：
+   **A · 一行命令（推荐）** —— 从 npm 安装，无需 Git：
+
+   ```bash
+   dsh plugin --profile web add dsh-worktable
+   ```
+
+   以后升级用 `dsh plugin --profile web update dsh-worktable`（0.6.5 是第一个发到 npm 的版本，升级这一步尚未实测）。
+
+   **备用 · GitHub Release 安装包** —— 连不上 npm 时用，内容与 npm 上的相同：
 
    ```bash
    dsh plugin --profile web add "https://github.com/Aisland-SJL/dsh-worktable/releases/latest/download/dsh-worktable.tgz"
@@ -75,7 +83,7 @@
    # 例：克隆到 D:\tools 后 → dsh plugin --profile web add "link:D:/tools/dsh-worktable/01_content"
    ```
 
-   两种方式 `add` 都会把 `dsh-worktable` 注册进 profile 的 bundle 列表（写入 `~/.dsh`，可能需要授权确认）；若提示找不到 `dsh` 命令，用 `npx @deepseek-ai/dsh` 代替。
+   几种方式 `add` 都会把 `dsh-worktable` 注册进 profile 的 bundle 列表（写入 `~/.dsh`，可能需要授权确认）；若提示找不到 `dsh` 命令，用 `npx @deepseek-ai/dsh` 代替。
 2. **重启** DSH web 进程并刷新界面
 3. **打开控制室**：点击固定首位的 🖥️ 控制室卡片 → 按首次引导新建专属对话（推荐，默认放在用户目录下的 Worktable 文件夹）或选用已有对话 → 得到实时卡片网格
 4. **创建项目**：侧边栏 ＋ → 选布局预设、填项目文件夹
@@ -88,7 +96,7 @@
 & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.5/dsh-worktable-0.6.5.tgz"
 ```
 
-必须使用桌面端自带 CLI 与 `desktop` profile，不用不固定版本的 npx 或网页 CLI 代替。保留实际 DSH_HOME；即便共用会话数据目录，网页与桌面来源的项目/布局/媒体也不会自动同步。
+也可以把上面的地址换成包名 `dsh-worktable` 从 npm 安装（网页端已实测，桌面端尚未实测）。必须使用桌面端自带 CLI 与 `desktop` profile，不用不固定版本的 npx 或网页 CLI 代替。保留实际 DSH_HOME；即便共用会话数据目录，网页与桌面来源的项目/布局/媒体也不会自动同步。
 
 自定义窗口明确选「未分组」时不再偷偷加入宿主分组。控制室引导新建的对话以你选的文件夹作为分组，不创建未分组空对话、不发送激活消息。自定义窗口「发送到已有对话」选中已绑定其他项目的对话时只发送、不自动绑定，避免两个项目共用一个对话。
 

@@ -61,7 +61,15 @@ The current compatibility declaration lists DSH **0.2.0-rc.2 / 0.2.1-rc.3 / 0.2.
 
 1. **Install** (pick one):
 
-   **A · one-liner (recommended)** — straight from the GitHub Release tarball, no Git needed:
+   **A · one-liner (recommended)** — from npm, no Git needed:
+
+   ```bash
+   dsh plugin --profile web add dsh-worktable
+   ```
+
+   Upgrade later with `dsh plugin --profile web update dsh-worktable` (0.6.5 is the first release on npm, so the upgrade step has not been tested yet).
+
+   **Fallback · GitHub Release tarball** — if npm is unreachable; same file as on npm:
 
    ```bash
    dsh plugin --profile web add "https://github.com/Aisland-SJL/dsh-worktable/releases/latest/download/dsh-worktable.tgz"
@@ -88,7 +96,7 @@ Save your tasks, fully exit the app from its menu/tray (closing the window is no
 & "<Desktop installation directory>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.5/dsh-worktable-0.6.5.tgz"
 ```
 
-Use the Desktop-bundled CLI and `desktop` profile, not an unpinned npx or Web CLI. Preserve the actual DSH_HOME. Browser-local projects/layouts/media do not automatically sync between Web and Desktop origins, even when sessions share one data home.
+You can also replace the URL above with the package name `dsh-worktable` to install from npm (tested on the web profile, not yet on Desktop). Use the Desktop-bundled CLI and `desktop` profile, not an unpinned npx or Web CLI. Preserve the actual DSH_HOME. Browser-local projects/layouts/media do not automatically sync between Web and Desktop origins, even when sessions share one data home.
 
 Explicit **Ungrouped** in a custom-window task no longer silently joins a workspace. A conversation created by the control-room setup uses the folder you chose as its group; no blank ungrouped conversation or activation message is created. In a custom window, sending to a conversation that another project already owns only sends the content and never auto-binds it, so two projects don't end up sharing one conversation.
 
