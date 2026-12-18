@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { parentPathOf, isAbs } from './pathutil'
 import { hostWebSocketUrl, worktableUpgrade } from './hostTransport'
 import { SandboxedFrame } from './SandboxedFrame'
-import { CHANGELOG_V030 } from './changelog'
+import { CHANGELOG_V030, RELEASES_URL } from './changelog'
 import { LOCAL_VERSION, checkUpdate, getAutoCheck, readCache, newerUpdateInfo, setAutoCheck as storeAutoCheck, setSkipVersion, type UpdateInfo, type UpdateStatus } from './updateCheck'
 import { Terminal } from 'xterm'
 
@@ -2065,6 +2065,7 @@ function ConsolePane() {
             {updStatus === 'failed' && <div className="dsh-wt_announceStatus">{T('annot.checkFail')}</div>}
             {updStatus === 'uptodate' && !updInfo && <div className="dsh-wt_announceStatus">{T('annot.latest')}</div>}
             <div className="dsh-wt_announceBody">{CHANGELOG_V030}</div>
+            <div><button type="button" className="dsh-wt_announceSkip dsh-wt_announceSkipGo" onClick={() => { try { window.open(RELEASES_URL, '_blank', 'noopener') } catch {} }}>{T('annot.olderNotes')}</button></div>
           </div>
           </div>
         ) : (

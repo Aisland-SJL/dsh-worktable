@@ -17,6 +17,16 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.5：支持整个 DSH 0.3 系列
+
+公开发布状态以 GitHub Release 为准。
+
+- DSH 在 2026-12-16、12-17 连发 0.3.0-rc.3 与 rc.4，桌面端 stable 通道自动更新到 rc.4；0.6.4 及更早版本的 `engines.dsh` 是逐版本精确列表，被宿主拒绝加载。rc.2 → rc.4 之间 webserver、layout、slots、workspace、session、sidebar-right 等本插件用到的包没有代码变化。
+- `engines.dsh` 与 `dsh.compatibility.dsh` 改为范围：保留已测的 0.2.x 精确版本，0.3 系列写成 `>=0.3.0-rc.1 <0.4.0`，并为 0.3.1–0.3.9 各加一段 `>=0.3.N-0 <0.4.0`（semver 里预发布版只匹配同一 x.y.z 的比较符，不单列的话 0.3.1-rc.1 这类版本仍会被拒）。0.4 不在范围内。
+- 面板里的更新公告只保留当前版本的说明，下方加「更早的版本说明（GitHub）」按钮打开 Releases 页；此前累积了 13 个版本、230 多行。
+- 代价：之后的 0.3 版本不再需要等插件发版就能加载，但也意味着它们没有被逐个测试。接口若在 0.3 系列内再变，表现会是功能异常而不是被拦下。
+- 验收（隔离网页端）：范围在 0.3.0-rc.1 / rc.2 / rc.4 的安装检查中均被接受，`>=0.3.1-0 <0.4.0` 单独一段在这三个版本上被正确拒绝；0.3.0-rc.4 上实测登录后接口 200、未登录 401、控制室创建与绑定、三窗口项目、文件/终端/浏览器窗口、项目开着时一次点开 Plugins、刷新后项目仍在；0.2.2-rc.5、0.3.0-rc.1、rc.2 回归安装与启动（接口 200 / 未登录 401）。桌面端与模型任务全链路未在本版重新验收。
+
 ## 0.6.4：支持 DSH 0.3.0-rc.2、全局页面一次点开
 
 公开发布状态以 GitHub Release 为准。
@@ -146,7 +156,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.4/dsh-worktable-0.6.4.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.5/dsh-worktable-0.6.5.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 
