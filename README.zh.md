@@ -2,6 +2,11 @@
 
 <p align="center"><a href="README.md"><b>English</b></a> · 简体中文</p>
 
+<p align="center">
+  <a href="https://www.dsh.so/zh/artifact/dsh-worktable"><img src="https://img.shields.io/badge/%E5%B7%B2%E6%94%B6%E5%BD%95-dsh.so%20%E6%8F%92%E4%BB%B6%E5%B8%82%E5%9C%BA-0E7490?style=flat-square" alt="已收录 dsh.so 插件市场"></a>
+  <a href="https://www.dsh.so/zh/artifact/dsh-worktable"><img src="https://www.dsh.so/badge/dsh-worktable.svg" alt="dsh.so 安全扫描"></a>
+</p>
+
 **DeepSeek Harness 的 agent 项目工作台**——侧边栏「应用抽屉」把每个项目变成可停靠的窗口，再加一个实时监控所有项目的内置「控制室」。
 
 > 当前版本 **0.6.5**：支持 DSH **0.3.0-rc.3 和 rc.4**（桌面端现在会自动更新到 rc.4，它会拒绝加载 0.6.4 及更早版本）；从这一版起声明支持整个 DSH 0.3 系列，不再一个版本一个版本地加。此前 0.6.4：支持 DSH **0.3.0-rc.2**（现在的默认安装版本，会拒绝加载 0.6.3）；项目开着时点「插件」等全局页面，现在点一次就能打开。此前 0.6.3：「绑定对话」「发送到对话」列表与 DSH 侧栏显示的对话一致，不再列出从未开始过的空白对话和宿主已不认识的对话 id（感谢 issue #22）。此前 0.6.2：打开一个项目时切到另一个项目不再跳回旧对话；归档的对话在项目绑定里视同已删除；控制室引导新建对话时与 DSH 自己的 New Session 一样复用空白对话；不自带背景的网页在窗口里不再变黑（感谢 PR #14）。此前 0.6.1：兼容 DSH **0.3.0-rc.1**（采用宿主统一的登录验证、隔离网页窗口可读取自身文件、对话栏布局适配）；打开「插件」「设置」等全局页面时也能直接打开项目；网页端系统选择窗不可用时改用内置文件夹浏览窗。此前 0.6.0：控制室首次引导（新建专属对话或用已有对话，默认 Worktable 文件夹）、项目文件夹跟随绑定对话、自定义窗口默认新建对话并标出对话归属、侧栏状态小灯改为圆圈（蓝色呼吸 / 绿色本轮结束 / 黄色需要判断），并精确兼容 DSH **0.2.2-rc.1 / 0.2.2-rc.5**。公开发布状态以 [GitHub Releases](https://github.com/Aisland-SJL/dsh-worktable/releases) 为准。
