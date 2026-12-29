@@ -1,5 +1,5 @@
 /** Bundle one source module for a test, exactly as written, and import it. */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const require = createRequire(new URL('../01_content/package.json', import.meta.url))
 const { build } = require('esbuild')
-export const temp = mkdtempSync(join(tmpdir(), 'wt-test-'))
+export const temp = realpathSync.native(mkdtempSync(join(tmpdir(), 'wt-test-')))
 process.on('exit', () => rmSync(temp, { recursive: true, force: true }))
 let n = 0
 export async function load(path) {

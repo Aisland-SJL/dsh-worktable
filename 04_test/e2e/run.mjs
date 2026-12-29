@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -16,7 +16,7 @@ import { startModel } from './model.mjs'
 
 const [dshDir, tgz] = process.argv.slice(2); if (!dshDir || !tgz) { console.error('usage: run.mjs <dsh folder> <plugin.tgz>'); process.exit(2) }
 const { chromium } = createRequire(process.env.WT_PLAYWRIGHT ?? import.meta.url)('playwright')
-const root = mkdtempSync(join(tmpdir(), 'wt-e2e-')); const work = join(root, 'work'); mkdirSync(work); writeFileSync(join(work, 'notes.md'), '# Notes heading\n\ntext')
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'wt-e2e-'))); const work = join(root, 'work'); mkdirSync(work); writeFileSync(join(work, 'notes.md'), '# Notes heading\n\ntext')
 const port = await new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)) }) })
 const model = await startModel()
 const env = { ...process.env, DSH_HOME: join(root, 'home'), DEEPSEEK_API_KEY: 'sk-test', DEEPSEEK_BASE_URL: model.url, NO_PROXY: '127.0.0.1,localhost', PATH: [join(resolve(dshDir), 'node_modules', '.bin'), process.env.PATH].join(delimiter) }

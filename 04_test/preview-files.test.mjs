@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test, after, afterEach } from 'node:test'
 import { createRequire } from 'node:module'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync, renameSync, truncateSync, unlinkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, writeFileSync, mkdirSync, rmSync, symlinkSync, renameSync, truncateSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 const require=createRequire(new URL('../01_content/package.json',import.meta.url))
 const {build}=require('esbuild')
-const temp=mkdtempSync(join(tmpdir(),'wt-preview-test-'))
+const temp=realpathSync.native(mkdtempSync(join(tmpdir(),'wt-preview-test-')))
 after(()=>rmSync(temp,{recursive:true,force:true}))
 // Instrument filesystem scheduling only in the test bundle; production has no hooks.
 afterEach(()=>{ delete globalThis.__wtPreviewHooks })
