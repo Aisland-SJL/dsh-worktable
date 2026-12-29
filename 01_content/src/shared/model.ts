@@ -58,12 +58,11 @@ export interface ConsoleLook {
   theme: 'dark' | 'light' | 'system'
   cols: number
   shape: 'square' | 'circle'
-  bg: 'plain' | 'glow' | 'photo'
+  bg: 'plain' | 'photo'
   photoId?: string
   hsl: Record<string, Hsl>
   blur: Record<string, number>
   grid: Record<string, number>
-  speed: number
 }
 export interface Doc {
   schema: number
@@ -74,7 +73,8 @@ export interface Doc {
   projects: Record<string, Project>
   links: Record<string, Link>
   guests: Record<string, Guest>
-  console: { sessionId?: string; folder?: string; chatW: number; chatSide: 'left' | 'right'; look: ConsoleLook }
+  /** `chat`: show the linked conversation beside the control room. Off until asked for. */
+  console: { sessionId?: string; folder?: string; chat?: boolean; chatW: number; chatSide: 'left' | 'right'; look: ConsoleLook }
   update: { auto: boolean; skip?: string }
   importedFrom?: string
 }
@@ -89,7 +89,7 @@ export function uid(prefix: string): string {
 }
 
 export function defaultLook(): ConsoleLook {
-  return { theme: 'system', cols: 3, shape: 'square', bg: 'glow', hsl: {}, blur: {}, grid: {}, speed: 50 }
+  return { theme: 'system', cols: 3, shape: 'square', bg: 'plain', hsl: {}, blur: {}, grid: {} }
 }
 export function emptyDoc(): Doc {
   return {
@@ -341,16 +341,18 @@ const cleanLink = (v: any): Link | null => {
   if (!id || !href || !/^https?:\/\//i.test(href)) return null
   return { id, href, name: str(r.name, 200) ?? href, icon: str(r.icon, 32) ?? '🔗', ...(r.hidden === true ? { hidden: true } : {}), ...(typeof r.usedAt === 'number' ? { usedAt: r.usedAt } : {}) }
 }
+/** 0.6 stored its light default as if it had been chosen; it would turn a dark control room white. */
+const old06Plain = (x: any): boolean => (rec(x).h === -146 || rec(x).h === 214) && rec(x).s === 26 && rec(x).l === 95
 function cleanLook(v: any): ConsoleLook {
   const r = rec(v); const d = defaultLook()
   const numbers = (o: any, lo: number, hi: number) => Object.fromEntries(Object.entries(rec(o)).filter(([, n]) => typeof n === 'number').map(([k, n]) => [k, num(n, lo, hi, 0)]))
   return {
     theme: ['dark', 'light', 'system'].includes(r.theme) ? r.theme : d.theme,
     cols: Math.round(num(r.cols, 1, 6, d.cols)), shape: r.shape === 'circle' ? 'circle' : 'square',
-    bg: ['plain', 'glow', 'photo'].includes(r.bg) ? r.bg : d.bg,
+    bg: r.bg === 'photo' ? 'photo' : 'plain',
     ...(str(r.photoId, 200) ? { photoId: r.photoId } : {}),
-    hsl: Object.fromEntries(Object.entries(rec(r.hsl)).map(([k, x]) => [k, { h: num(rec(x).h, -360, 360, 0), s: num(rec(x).s, 0, 300, 100), l: num(rec(x).l, 0, 300, 100) }])),
-    blur: numbers(r.blur, 0, 40), grid: numbers(r.grid, 0, 60), speed: num(r.speed, 0, 100, d.speed),
+    hsl: Object.fromEntries(Object.entries(rec(r.hsl)).filter(([k, x]) => k !== 'glow' && !(k === 'plain' && (r.bg === 'glow' || old06Plain(x)))).map(([k, x]) => [k, { h: num(rec(x).h, -360, 360, 0), s: num(rec(x).s, 0, 300, 100), l: num(rec(x).l, 0, 300, 100) }])),
+    blur: numbers(r.blur, 0, 40), grid: numbers(r.grid, 0, 60),
   }
 }
 /** Returns a complete document, or null when the input is not a Worktable document at all. */
@@ -375,7 +377,7 @@ export function cleanDoc(v: any): Doc | null {
     schema: SCHEMA, rev: num(r.rev, 0, 1e12, 0), order, sort: r.sort === 'recent' ? 'recent' : 'manual', projects, links, guests,
     console: {
       ...(str(c.sessionId, 200) ? { sessionId: c.sessionId } : {}), ...(str(c.folder) ? { folder: c.folder } : {}),
-      chatW: num(c.chatW, 280, 1400, 420), chatSide: c.chatSide === 'left' ? 'left' : 'right', look: cleanLook(c.look),
+      ...(c.chat === true ? { chat: true } : {}), chatW: num(c.chatW, 280, 1400, 420), chatSide: c.chatSide === 'left' ? 'left' : 'right', look: cleanLook(c.look),
     },
     update: { auto: rec(r.update).auto !== false, ...(str(rec(r.update).skip, 40) ? { skip: rec(r.update).skip } : {}) },
     ...(str(r.importedFrom, 40) ? { importedFrom: r.importedFrom } : {}),

@@ -101,14 +101,12 @@ export function import06(old: OldData): ImportResult | null {
   if (s.folders?.['wt-console']) doc.console.folder = s.folders['wt-console']
   if (Number(split['wt-console']?.chatW) > 0) doc.console.chatW = Math.min(1400, Math.max(280, Number(split['wt-console'].chatW)))
   const look = defaultLook()
-  look.theme = view.consoleTheme ?? look.theme; look.cols = view.consoleCols ?? 3; look.shape = view.consoleShape ?? 'square'; look.bg = view.consoleBg ?? 'glow'
+  look.theme = view.consoleTheme ?? look.theme; look.cols = view.consoleCols ?? 3; look.shape = view.consoleShape ?? 'square'; look.bg = view.consoleBg === 'photo' ? 'photo' : 'plain'
   if (view.consoleBgPhotoId) look.photoId = view.consoleBgPhotoId
-  if (view.consoleBgPlainHsl) look.hsl.plain = view.consoleBgPlainHsl
-  if (view.consoleBgGlowHsl) look.hsl.glow = view.consoleBgGlowHsl
+  if (view.consoleBg === 'plain' && view.consoleBgPlainHsl) look.hsl.plain = view.consoleBgPlainHsl
   Object.assign(look.hsl, view.consoleBgPhotoHsls ?? {})
-  for (const [k, v] of [['photo', view.consoleCardBlur], ['plain', view.consoleBgPlainBlur], ['glow', view.consoleBgGlowBlur]] as const) if (typeof v === 'number') look.blur[k] = v
-  for (const [k, v] of [['photo', view.consoleBgPhotoGrid === false ? 0 : view.consoleBgGridOpacity], ['plain', view.consoleBgPlainGrid], ['glow', view.consoleBgGlowGrid]] as const) if (typeof v === 'number') look.grid[k] = v
-  if (typeof view.consoleGlowSpeed === 'number') look.speed = view.consoleGlowSpeed
+  for (const [k, v] of [['photo', view.consoleCardBlur], ['plain', view.consoleBgPlainBlur]] as const) if (typeof v === 'number') look.blur[k] = v
+  for (const [k, v] of [['photo', view.consoleBgPhotoGrid === false ? 0 : view.consoleBgGridOpacity], ['plain', view.consoleBgPlainGrid]] as const) if (typeof v === 'number') look.grid[k] = v
   doc.console.look = look
   doc.update.auto = old['dsh.worktable.updateCheck.v1'] !== '0'
   if (old['dsh.worktable.skipVersion.v1']) doc.update.skip = old['dsh.worktable.skipVersion.v1']

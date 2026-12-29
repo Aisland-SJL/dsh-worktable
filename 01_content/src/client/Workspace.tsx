@@ -357,7 +357,7 @@ export function Workspace(seat: SeatProps): ReactNode {
   }, [column])
   const isConsole = open === CONSOLE_ID
   const place = isConsole ? doc.console : open ? doc.projects[open] : undefined
-  const chat = shown && !!session(place?.sessionId) && !ui.chatHidden && width >= MIN_CHAT + MIN_WORK
+  const chat = shown && !!session(place?.sessionId) && (isConsole ? doc.console.chat === true && host.current === place?.sessionId : !ui.chatHidden) && width >= MIN_CHAT + MIN_WORK
   const chatW = Math.round(Math.min(Math.max(dragW ?? place?.chatW ?? 420, MIN_CHAT), Math.max(MIN_CHAT, width - MIN_WORK)))
   const side = place?.chatSide ?? 'right'
   useLayoutEffect(() => {
@@ -369,7 +369,9 @@ export function Workspace(seat: SeatProps): ReactNode {
   useEffect(() => {
     if (!shown) return
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && app.uiState().annotating) app.setUi({ annotating: false }) }
-    addEventListener('keydown', key); return () => removeEventListener('keydown', key)
+    const click = (e: MouseEvent): void => app.sidebarClick(e.target as Element | null)
+    addEventListener('keydown', key); document.addEventListener('click', click, true)
+    return () => { removeEventListener('keydown', key); document.removeEventListener('click', click, true) }
   }, [shown])
   if (!column || !ui.recent.length) return null
   const setChatW = (n: number): void => { if (isConsole) sync.edit(d => ({ ...d, console: { ...d.console, chatW: n } })); else if (open) app.patchProject(open, p => ({ ...p, chatW: n })) }

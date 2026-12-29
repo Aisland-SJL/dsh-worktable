@@ -90,6 +90,13 @@ try {
   await step('A note goes to the chat input and is not sent', async () => {
     await page.getByLabel('Annotate').click(); const box = await win(1).locator('iframe').boundingBox(); await page.mouse.click(box.x + 40, box.y + 30); await page.locator('.wt-annotForm textarea').fill('bigger'); await page.keyboard.press('Enter'); await page.locator('[contenteditable=true]', { hasText: 'bigger' }).first().waitFor(); await page.keyboard.press('Escape')
   })
+  await step('The control room stands alone, and a click on the conversation behind it shows that conversation', async () => {
+    const column = () => page.evaluate(() => document.querySelector('[data-worktable]')?.dataset.worktable ?? 'closed'); const room = page.locator('.wt-room')
+    await room.click(); await page.locator('.wt-console').waitFor(); assert.equal(await column(), 'full')
+    await page.locator('[data-slot="sidebar.session.action"] button').first().click(); await page.locator('.wt-console').waitFor({ state: 'detached' }); assert.equal(await column(), 'closed')
+    await room.click(); await page.locator('.wt-console').waitFor(); await page.locator('[data-row-key^="session:"][aria-selected=true]').first().click(); await page.locator('.wt-console').waitFor({ state: 'detached' })
+    await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
+  })
   await step('Closing leaves DSH as it was', async () => {
     await page.getByLabel('Close project').click(); await page.locator('.wt-space').waitFor({ state: 'hidden' }); assert.equal(await page.locator('[data-worktable]').count(), 0); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
   })

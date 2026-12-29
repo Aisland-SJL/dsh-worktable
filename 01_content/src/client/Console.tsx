@@ -1,6 +1,6 @@
 /** Control room: every project's conversation at a glance, the ones waiting for the person first. */
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Menu, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CONSOLE_ID, type ConsoleLook, type Hsl } from '../shared/model'
 import * as app from './app'
 import { NOTES } from './changelog'
@@ -33,7 +33,7 @@ const plainDefault = (dark: boolean): Hsl => dark ? { h: 220, s: 31, l: 6 } : { 
 const FILTER: Hsl = { h: 0, s: 100, l: 100 }
 const filterOf = (v: Hsl | undefined): string | undefined => v && (v.h || v.s !== 100 || v.l !== 100) ? `hue-rotate(${v.h}deg) saturate(${v.s}%) brightness(${v.l}%)` : undefined
 const lookKey = (look: ConsoleLook): string => look.bg === 'photo' ? look.photoId ?? 'builtin:sea' : look.bg
-const BLUR = { plain: 0, glow: 8, photo: 8 }; const GRID = { plain: 5, glow: 8, photo: 8 }
+const BLUR = { plain: 0, photo: 8 }; const GRID = { plain: 0, photo: 0 }
 
 function useMedia(on: boolean): { list: (Media & { url: string })[]; ready: boolean; refresh(): void } {
   const [list, set] = useState<(Media & { url: string })[]>([]); const [ready, setReady] = useState(false); const [n, bump] = useState(0)
@@ -62,7 +62,7 @@ function LookPanel({ look, dark, media, onClose }: { look: ConsoleLook; dark: bo
     input.onchange = () => { const f = input.files?.[0]; if (f) addMedia(f).then((id) => { set({ bg: 'photo', photoId: id }); media.refresh() }, e => app.toast(t('没有保存成功：', 'Not saved: ') + (e?.message ?? e))) }
     input.click()
   }
-  const [from, setFrom] = useState<string | null>(null)
+  const [from, setFrom] = useState<string | null>(null); const [fine, setFine] = useState(false)
   const drop = (to: string): void => {
     if (!from || from === to) return
     const ids = media.list.map(m => m.id).filter(x => x !== from); ids.splice(media.list.findIndex(m => m.id === to), 0, from)
@@ -75,7 +75,7 @@ function LookPanel({ look, dark, media, onClose }: { look: ConsoleLook; dark: bo
       <SegmentedControl id="wt-theme" label={t('主题', 'Theme')} value={look.theme} onChange={(theme: any) => set({ theme })} options={[{ value: 'system', label: t('跟随 DSH', 'Follow DSH') }, { value: 'light', label: t('浅色', 'Light') }, { value: 'dark', label: t('深色', 'Dark') }]} />
       <SegmentedControl id="wt-shape" label={t('卡片形状', 'Card shape')} value={look.shape} onChange={(shape: any) => set({ shape })} options={[{ value: 'square', label: t('方形', 'Square') }, { value: 'circle', label: t('圆形', 'Circle') }]} />
       <Slider name={t('每行', 'Per row')} min={1} max={6} value={look.cols} onChange={cols => set({ cols })} />
-      <SegmentedControl id="wt-bg" label={t('背景', 'Background')} value={look.bg} onChange={(bg: any) => set({ bg })} options={[{ value: 'plain', label: t('纯色', 'Plain') }, { value: 'glow', label: t('光晕', 'Glow') }, { value: 'photo', label: t('图片', 'Picture') }]} />
+      <SegmentedControl id="wt-bg" label={t('背景', 'Background')} value={look.bg} onChange={(bg: any) => set({ bg })} options={[{ value: 'plain', label: t('纯色', 'Plain') }, { value: 'photo', label: t('图片', 'Picture') }]} />
       {look.bg === 'photo' && (
         <div className="wt-media">
           {Object.entries(BUILTIN).map(([id, url]) => <button key={id} type="button" aria-pressed={current === id} aria-label={t('自带图片', 'Built-in picture')} onClick={() => set({ photoId: id })}><img src={url} alt="" /></button>)}
@@ -88,13 +88,13 @@ function LookPanel({ look, dark, media, onClose }: { look: ConsoleLook; dark: bo
           <button type="button" className="wt-mediaAdd" aria-label={t('添加图片或视频', 'Add a picture or video')} onClick={add}><Icon.Plus /></button>
         </div>
       )}
-      <Slider name={t('色相', 'Hue')} min={-180} max={180} value={h} onChange={v => tune({ h: v })} />
+      <button type="button" className="wt-more" aria-expanded={fine} onClick={() => setFine(!fine)}>{t('微调', 'Fine-tune')}</button>
+      {fine && <><Slider name={t('色相', 'Hue')} min={-180} max={180} value={h} onChange={v => tune({ h: v })} />
       <Slider name={t('饱和度', 'Saturation')} min={0} max={plain ? 100 : 200} value={color.s} onChange={s => tune({ s })} />
       <Slider name={t('亮度', 'Lightness')} min={0} max={plain ? 100 : 200} value={color.l} onChange={l => tune({ l })} />
       <Slider name={t('卡片模糊', 'Card blur')} min={0} max={20} value={look.blur[look.bg] ?? BLUR[look.bg]} onChange={v => set({ blur: { ...look.blur, [look.bg]: v } })} />
       <Slider name={t('网格', 'Grid')} min={0} max={30} value={look.grid[look.bg] ?? GRID[look.bg]} onChange={v => set({ grid: { ...look.grid, [look.bg]: v } })} />
-      {look.bg === 'glow' && <Slider name={t('速度', 'Speed')} min={0} max={100} value={look.speed} onChange={speed => set({ speed })} />}
-      <button type="button" className="wt-btn wt-small" onClick={() => { const { [key]: _h, ...hsl } = look.hsl; const { [look.bg]: _b, ...blur } = look.blur; const { [look.bg]: _g, ...grid } = look.grid; set({ hsl, blur, grid, speed: 50 }) }}>{t('恢复这个背景的默认值', 'Reset this background')}</button>
+      <button type="button" className="wt-btn wt-small" onClick={() => { const { [key]: _h, ...hsl } = look.hsl; const { [look.bg]: _b, ...blur } = look.blur; const { [look.bg]: _g, ...grid } = look.grid; set({ hsl, blur, grid }) }}>{t('恢复默认', 'Reset')}</button></>}
     </div>
   )
 }
@@ -119,6 +119,24 @@ export function UpdatePanel({ onClose }: { onClose?(): void }): ReactNode {
   )
 }
 
+/** The control room works without a conversation. One can be linked and shown beside it, never by itself. */
+function ChatButton(): ReactNode {
+  const doc = useDoc(); const host = useHost(); const [menu, setMenu] = useState(false)
+  const own = doc.console.sessionId ? host.sessions.get(doc.console.sessionId) : undefined; const on = !!own && doc.console.chat === true
+  if (!own) return <IconButton label={t('配一个对话', 'Add a chat')} onClick={() => app.setUi({ dialog: { kind: 'bind', id: CONSOLE_ID } })}><Icon.Chat /></IconButton>
+  return <Menu open={menu} onClose={() => setMenu(false)} portal align="end" anchor={<button type="button" className="wt-ib" data-on={on || undefined} title={t('控制室的对话', 'Control room chat')} aria-label={t('控制室的对话', 'Control room chat')} aria-haspopup="menu" onClick={() => setMenu(!menu)}><Icon.Chat /></button>}
+    items={[
+      { id: 'show', label: on ? t('隐藏对话', 'Hide chat') : t(`显示「${own.title || t('未命名对话', 'Untitled')}」`, `Show "${own.title || 'Untitled'}"`), icon: <Icon.Chat /> },
+      { id: 'bind', label: t('换一个对话', 'Use another conversation'), icon: <Icon.Swap /> }, { id: 'off', label: t('断开', 'Disconnect'), icon: <Icon.Close /> },
+    ]}
+    onSelect={(id: string) => {
+      setMenu(false)
+      if (id === 'show') app.showConsoleChat(!on)
+      else if (id === 'bind') app.setUi({ dialog: { kind: 'bind', id: CONSOLE_ID } })
+      else app.bind(CONSOLE_ID, undefined)
+    }} />
+}
+
 export function Console(): ReactNode {
   const doc = useDoc(); const host = useHost(); const look = doc.console.look
   const [panel, setPanel] = useState<'look' | 'update' | null>(null)
@@ -133,39 +151,42 @@ export function Console(): ReactNode {
   const key = lookKey(look)
   const item = media.list.find(m => m.id === look.photoId)
   const picture = look.bg !== 'photo' ? null : item ? item.url : media.ready || look.photoId === undefined || look.photoId.startsWith('builtin:') ? BUILTIN['builtin:sea']! : null
+  // By default the control room simply looks like the rest of DSH.
+  const native = look.bg === 'plain' && dark === host.dark && !look.hsl.plain
   const base = look.hsl.plain ?? plainDefault(dark)
   const style = {
     '--c-cols': look.cols, '--c-blur': (look.blur[look.bg] ?? BLUR[look.bg]) + 'px', '--c-grid': `rgba(${dark ? '255,255,255' : '27,31,36'},${(look.grid[look.bg] ?? GRID[look.bg]) / 100})`,
-    '--c-speed': look.speed === 0 ? 'paused' : 'running', '--c-scale': 2 ** ((50 - look.speed) / 25), ...(look.bg === 'plain' ? { background: `hsl(${base.h} ${base.s}% ${base.l}%)` } : {}),
+    ...(look.bg === 'plain' && !native ? { background: `hsl(${base.h} ${base.s}% ${base.l}%)` } : {}),
   } as CSSProperties
   return (
-    <div className="wt-console" data-theme={dark ? 'dark' : 'light'} data-shape={look.shape} data-bg={look.bg} style={style}>
+    <div className="wt-console" data-theme={native ? 'dsh' : dark ? 'dark' : 'light'} data-shape={look.shape} data-bg={look.bg} style={style}>
       <div className="wt-cBack" aria-hidden style={{ filter: look.bg === 'plain' ? undefined : filterOf(look.hsl[key]) }}>
-        {look.bg === 'glow' && [1, 2, 3, 4].map(n => <i key={n} className={'wt-blob wt-blob' + n} />)}
         {picture && (item?.video ? <video src={picture} autoPlay loop muted playsInline /> : <img src={picture} alt="" />)}
       </div>
-      <div className="wt-cGrid" aria-hidden />
+      {(look.grid[look.bg] ?? GRID[look.bg]) > 0 && <div className="wt-cGrid" aria-hidden />}
       <header className="wt-cHead">
         <h2>{t('控制室', 'Control room')}</h2>
         <p>{waiting ? t(`${waiting} 个项目在等你`, `${waiting} waiting for you`) : cards.length ? t('没有需要你处理的事', 'Nothing needs you') : ''}</p>
         <span className="wt-gap" />
-        {!(doc.console.sessionId && host.sessions.has(doc.console.sessionId)) && <button type="button" className="wt-btn wt-small" onClick={() => app.setUi({ dialog: { kind: 'bind', id: CONSOLE_ID } })}><Icon.Chat size={14} />{t('配一个对话', 'Add a chat')}</button>}
+        <ChatButton />
         <IconButton label={t('外观', 'Appearance')} on={panel === 'look'} onClick={() => setPanel(panel === 'look' ? null : 'look')}><Icon.Gear /></IconButton>
         <span className={release.release ? 'wt-dotted' : undefined}><IconButton label={t('更新', 'Updates')} on={panel === 'update'} onClick={() => setPanel(panel === 'update' ? null : 'update')}><Icon.Bell /></IconButton></span>
         <IconButton label={t('关闭控制室', 'Close control room')} onClick={() => app.close()}><Icon.Close /></IconButton>
       </header>
       <div className="wt-cScroll">
         {panel === 'update' ? <UpdatePanel onClose={() => setPanel(null)} /> : (
+          !cards.length ? <div className="wt-cEmpty"><strong>{t('这里会显示每个项目的进展', 'Every project\'s progress shows up here')}</strong><p>{t('谁在工作，谁在等你回答，一眼就能看到。', 'See who is working and who is waiting for you.')}</p>
+            <button type="button" className="wt-btn wt-primary" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={14} />{t('添加项目', 'Add project')}</button></div> :
           <div className="wt-cards">
             {cards.map(({ p, s, status }) => (
               <button key={p.id} type="button" className="wt-cCard" data-status={status} onClick={() => app.open(p.id)}>
                 <span className="wt-cName"><i>{p.icon}</i><b>{p.name}</b></span>
-                <span className="wt-cState"><em>{label(status)}</em>{status === 'busy' && s?.since ? <Timer since={s.since} /> : s && status !== 'need' ? <time>{ago(s.updatedAt)}</time> : null}</span>
+                <span className="wt-cState"><em><i />{label(status)}</em>{status === 'busy' && s?.since ? <Timer since={s.since} /> : s && status !== 'need' ? <time>{ago(s.updatedAt)}</time> : null}</span>
                 <span className="wt-cText">{status === 'need' ? s?.question ?? t('打开对话看看它在等什么', 'Open the chat to see what it needs') : s?.last ?? (s ? s.blank ? t('还没有开始', 'Not started yet') : s.title : t('没有连接对话', 'No conversation'))}</span>
                 {status === 'busy' && s?.progress && <span className="wt-cProg"><i style={{ width: s.progress.done / s.progress.total * 100 + '%' }} /><small>{s.progress.done}/{s.progress.total}</small></span>}
               </button>
             ))}
-            <button type="button" className="wt-cCard wt-cAdd" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={24} /><span>{t('添加项目', 'Add project')}</span></button>
+            <button type="button" className="wt-cCard wt-cAdd" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={20} /><span>{t('添加项目', 'Add project')}</span></button>
           </div>
         )}
       </div>

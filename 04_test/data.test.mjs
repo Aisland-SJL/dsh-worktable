@@ -80,3 +80,11 @@ test('The data folder follows DSH_HOME', () => {
   assert.equal(dshHome({ DSH_HOME: '  ' }), resolve(homedir(), '.dsh')); assert.equal(dshHome({}), resolve(homedir(), '.dsh'))
   assert.equal(dshHome({ DSH_HOME: '~/x' }), resolve(homedir(), 'x')); assert.equal(dshHome({ DSH_HOME: '~\\x' }), resolve(homedir(), 'x')); assert.equal(dshHome({ DSH_HOME: 'rel' }), resolve('rel')); assert.ok(!existsSync('rel'))
 })
+
+test('The glow background and the light default 0.6 stored with it are dropped; chosen colours stay', () => {
+  const look = (l) => M.cleanDoc({ ...M.emptyDoc(), console: { ...M.emptyDoc().console, sessionId: 's', look: l } }).console
+  const old = look({ bg: 'glow', hsl: { plain: { h: -146, s: 26, l: 95 }, glow: { h: 1, s: 2, l: 3 } } })
+  assert.equal(old.look.bg, 'plain'); assert.deepEqual(old.look.hsl, {}); assert.equal(old.sessionId, 's'); assert.equal(old.chat, undefined)
+  assert.deepEqual(look({ bg: 'plain', hsl: { plain: { h: 10, s: 20, l: 30 } } }).look.hsl, { plain: { h: 10, s: 20, l: 30 } })
+  assert.equal(look({ bg: 'photo', photoId: 'x' }).look.bg, 'photo')
+})

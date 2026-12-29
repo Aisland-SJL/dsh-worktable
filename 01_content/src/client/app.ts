@@ -5,7 +5,7 @@ import {
   type Doc, type Project, type Tab,
 } from '../shared/model'
 import { import06 } from '../shared/import06'
-import { createSession, hostState, onHost, openSession, pickFolder, send, session } from './host'
+import { createSession, hostState, onHost, openSession, pickFolder, send, session, showMain } from './host'
 import { isZh, t } from './i18n'
 import { endTerminal } from './official'
 import { api, readOld, sync } from './sync'
@@ -43,18 +43,23 @@ const KEEP = 3
 const OPEN_KEY = 'dsh.worktable.open'
 /** The conversation to go back to when the Worktable closes. */
 let back: string | null = null
-/** True once the main view has shown the project's conversation, so a later change is the person's own. */
+/** The conversation DSH should be showing while something is open here. Moving away from it is the person's own choice. */
+let anchor: string | null = null
+/** True once DSH has shown it. */
 let settled = false
+const go = (sid: string): void => { anchor = sid; settled = false; openSession(sid) }
+/** The conversation shown beside an open item, if any. */
+const beside = (id: string): string | undefined => { const doc = sync.get().doc; const sid = id === CONSOLE_ID && !doc.console.chat ? undefined : boundSession(id, doc); return session(sid) ? sid : undefined }
 
 export function open(id: string): void {
   const doc = sync.get().doc
   if (id !== CONSOLE_ID && !doc.projects[id]) return
   if (ui.open === null) back = hostState().current
-  settled = false
+  anchor = hostState().current; settled = true
   setUi({ open: id, recent: [id, ...ui.recent.filter(x => x !== id)].slice(0, KEEP), annotating: false, dialog: null })
   try { sessionStorage.setItem(OPEN_KEY, id) } catch { /* reopening after a reload is a convenience */ }
-  const sid = boundSession(id)
-  if (sid && session(sid)) openSession(sid)
+  const sid = beside(id)
+  if (sid) go(sid); else showMain()
   if (id !== CONSOLE_ID) sync.editProject(id, p => ({ ...p, usedAt: Date.now() }))
 }
 export function close(goBack = true): void {
@@ -64,6 +69,18 @@ export function close(goBack = true): void {
   try { sessionStorage.removeItem(OPEN_KEY) } catch { /* same */ }
   if (goBack && back && back !== own && session(back)) openSession(back)
   back = null
+}
+/**
+ * A click on DSH's own list changes nothing there when that conversation is already the current one, so the usual
+ * "the conversation changed" never comes. The person still wants to see it.
+ */
+export function sidebarClick(target: Element | null): void {
+  if (ui.open === null || !target || target.closest('.wt-root')) return
+  if (target.closest('[data-slot="sidebar.session.action"] button')) { close(false); return }
+  const row = target.closest<HTMLElement>('[data-row-key^="session:"]')
+  if (!row || target.closest('button') || row.dataset.rowKey !== 'session:' + hostState().current) return
+  if (beside(ui.open) !== hostState().current) close(false)
+  else if (ui.chatHidden) setUi({ chatHidden: false })
 }
 export const toggle = (id: string): void => { if (ui.open === id && hostState().panel === null) close(); else open(id) }
 
@@ -76,16 +93,15 @@ export function followHost(): () => void {
       let last: string | null = null
       try { last = sessionStorage.getItem(OPEN_KEY) } catch { /* same */ }
       if (last && ui.open === null) {
-        const sid = boundSession(last)
-        if (last === CONSOLE_ID || sid && sid === host.current) { open(last); return }
+        const sid = beside(last)
+        if (!sid || sid === host.current) { open(last); return }
         try { sessionStorage.removeItem(OPEN_KEY) } catch { /* same */ }
       }
     }
     if (ui.open === null) return
     if (ui.open !== CONSOLE_ID && !sync.get().doc.projects[ui.open]) { close(); return }
-    const sid = boundSession(ui.open)
-    if (!sid || !host.current) return
-    if (host.current === sid) settled = true
+    if (!host.current) return
+    if (host.current === anchor) settled = true
     else if (settled) { settled = false; close(false) }
   }
   const offs = [onHost(check), sync.subscribe(check)]
@@ -119,17 +135,21 @@ export async function newConversation(id: string): Promise<void> {
     const sid = await createSession(target)
     bind(id, sid, target)
     await waitForSession(sid)
-    if (ui.open === id) { settled = false; openSession(sid) }
+    if (ui.open === id && beside(id) === sid) go(sid)
   } catch (error) { toast(t('新建对话失败：', 'Could not start a conversation: ') + reason(error)) }
 }
 export function bind(id: string, sessionId: string | undefined, folder?: string): void {
-  settled = false
   const put = <T extends { sessionId?: string; folder?: string }>(o: T): T => {
     const { sessionId: _old, ...rest } = o
     return { ...rest, ...(sessionId ? { sessionId } : {}), ...(folder ? { folder } : {}) } as T
   }
-  sync.edit(d => id === CONSOLE_ID ? { ...d, console: put(d.console) } : d.projects[id] ? { ...d, projects: { ...d.projects, [id]: put(d.projects[id]!) } } : d)
-  if (ui.open === id && sessionId && session(sessionId)) openSession(sessionId)
+  sync.edit(d => id === CONSOLE_ID ? { ...d, console: { ...put(d.console), chat: !!sessionId } } : d.projects[id] ? { ...d, projects: { ...d.projects, [id]: put(d.projects[id]!) } } : d)
+  if (ui.open === id && sessionId && session(sessionId)) go(sessionId)
+}
+export function showConsoleChat(on: boolean): void {
+  sync.edit(d => ({ ...d, console: { ...d.console, chat: on } }))
+  const sid = beside(CONSOLE_ID)
+  if (on && sid && ui.open === CONSOLE_ID) go(sid)
 }
 export function removeItem(id: string): void {
   const before = sync.get().doc
