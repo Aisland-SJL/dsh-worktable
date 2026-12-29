@@ -17,6 +17,16 @@
 - 状态监控为宿主会话运行时快照的事件订阅镜像；视图/项目/绑定状态存 localStorage。
 - 客户端：TypeScript + React（host externals）+ 原生 CSS；服务端：Node。
 
+## 0.6.6：支持整个 DSH 0.4 系列
+
+公开发布状态以 GitHub Release 为准。
+
+- `engines.dsh` 与 `dsh.compatibility.dsh` 增加 `>=0.4.0-rc.1 <0.5.0`，并照 0.3 的写法为 0.4.1–0.4.9 各加一段 `>=0.4.N-0 <0.5.0`；已有的 0.2.x 精确版本与 0.3 范围不变。
+- 为什么需要：0.6.5 的上限是 `<0.4.0`。DSH 0.4.0-rc.1 按「包含预发布版」的规则比较版本，仍会放行 0.6.5；但 0.4.0 正式版及之后的 0.4.x 会拒绝加载。
+- 修复 DSH 0.4 上隔离网页读不到自己的数据、样式和脚本：DSH 0.4 的事件系统（cordis 4.3）取消了 `ctx.on(…, true)` 的布尔简写，`webserver/authorize` 监听因此排到宿主检查之后，请求先被 403。改为 `{ prepend: true }`，旧宿主同样支持；放行范围不变，仍只有匿名、GET/HEAD、预览能力地址。新增 1 项回归。
+- 代价同 0.6.5：之后的 0.4 版本允许加载，但没有逐个测试。
+- 验收（隔离网页端，Linux，模型为本地模拟服务）：0.4.0-rc.1 与 0.3.0-rc.4 上均实测安装、登录后接口 200、未登录 401、控制室引导与状态、四窗口项目、终端、自定义窗口任务自动挂载、隔离网页读取自身数据、项目开着时一次点开 Plugins；0.4.0-rc.1 上另测从 0.6.5 升级后项目与绑定保留。0.6.5 在同一环境的 0.4.0-rc.1 上重现了隔离网页请求被 403。Windows、macOS、桌面端与真实模型未在本版验收。
+
 ## 0.6.5：支持整个 DSH 0.3 系列
 
 公开发布状态以 GitHub Release 为准。
@@ -156,7 +166,7 @@
 
 先保存任务，从应用菜单/托盘完整退出（只关窗口不够）；将占位路径替换为实际桌面端安装目录，在 PowerShell 执行，再手动重新打开应用：
 
-    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.5/dsh-worktable-0.6.5.tgz"
+    & "<桌面端安装目录>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "https://github.com/Aisland-SJL/dsh-worktable/releases/download/v0.6.6/dsh-worktable-0.6.6.tgz"
 
 不要以不固定版本的 npx 或网页端 CLI 代替桌面端自带 CLI；保留实际 DSH_HOME，勿把测试数据目录覆盖正式数据。首次打开控制室会引导你新建专属对话（默认放在用户目录下的 Worktable 文件夹）或使用已有对话。
 
