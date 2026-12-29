@@ -85,7 +85,7 @@ function List({ query, onDone, renderSlot }: { query: string; onDone?(): void; r
       {!query && <button type="button" className="wt-room" data-on={visible === CONSOLE_ID || undefined} onClick={() => { app.toggle(CONSOLE_ID); onDone?.() }}><Icon.Bench size={15} /><span>{t('控制室', 'Control room')}</span><Waiting /></button>}
       {items.map(item => <Row key={item.id} item={item} on={visible === item.id} onDone={onDone} drag={drag} />)}
       {guests > 0 && <div className="wt-guests">{renderSlot(GUEST_SEAT, owner)}</div>}
-      {!items.length && (query ? <p className="wt-muted wt-none">{t('没有匹配的项目', 'No matching projects')}</p> : !guests && <button type="button" className="wt-first" onClick={() => { app.setUi({ dialog: { kind: 'add' } }); onDone?.() }}><Icon.Plus size={14} />{t('添加第一个项目', 'Add your first project')}</button>)}
+      {!items.length && (query ? <p className="wt-muted wt-none">{t('没有匹配的项目', 'No matching projects')}</p> : !guests && <button type="button" className="wt-first" onClick={() => { app.setUi({ dialog: { kind: 'add' } }); onDone?.() }}><Icon.Plus size={15} />{t('添加第一个项目', 'Add your first project')}</button>)}
     </div>
   )
 }

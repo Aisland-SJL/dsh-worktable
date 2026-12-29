@@ -57,7 +57,7 @@
 .wt-dot[data-state=done]{background:var(--ok)}
 @keyframes wt-breathe{50%{opacity:.35}}
 .wt-count{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--warn);color:#1a1200;font-size:11px;line-height:16px;font-weight:600;text-align:center}
-.wt-root .wt-first{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 10px;color:var(--t2);border-radius:9px}
+.wt-root .wt-first{display:flex;align-items:center;gap:9px;width:100%;height:34px;padding:0 10px;color:var(--t2);border-radius:9px}
 .wt-root .wt-first:hover{background:var(--hover)}
 .wt-none{padding:8px 10px}
 .wt-find{width:calc(100% - 12px);margin:2px 6px 6px;height:28px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:transparent}
@@ -206,7 +206,7 @@
 .wt-root .wt-box:is(button):hover,.wt-root .wt-box[aria-expanded=true]{background:var(--press)}
 .wt-box:focus-within:not(:has(.wt-chip:focus)),.wt-root .wt-box:is(button):focus-visible{outline:0;box-shadow:0 0 0 1.5px var(--a)}
 .wt-root :is(.wt-box,.wt-find2) input:focus-visible{outline:0}
-.wt-find2:focus-within{box-shadow:0 0 0 1.5px var(--a)}
+.wt-find2:focus-within{box-shadow:inset 0 0 0 1px var(--line)}
 .wt-root .wt-box input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;font-size:14px}
 .wt-root .wt-box input:first-child{padding-left:7px}
 .wt-root .wt-box input::placeholder{color:var(--t3)}
@@ -219,7 +219,7 @@
 @keyframes wt-pop{from{opacity:0;transform:translateY(-4px)}}
 .wt-find2{display:flex;align-items:center;gap:8px;height:34px;margin:10px 10px 4px;padding:0 10px;border-radius:9px;background:var(--hover);color:var(--t3);flex:none}
 .wt-root .wt-find2 input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--t1)}
-.wt-glyphs{display:grid;grid-template-columns:repeat(8,34px);align-content:start;gap:2px;height:268px;min-height:0;padding:6px 10px;overflow-y:auto;scrollbar-width:thin;color:var(--t1)}
+.wt-glyphs{display:grid;grid-template-columns:repeat(8,34px);align-content:start;gap:2px;height:277px;min-height:0;padding:6px 10px;overflow-y:auto;scrollbar-width:thin;color:var(--t1)}
 .wt-glyphs p{grid-column:1/-1;padding:8px}
 .wt-root .wt-glyphs button{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px}
 .wt-root .wt-glyphs button:hover{background:var(--hover)}.wt-root .wt-glyphs button[aria-checked=true]{background:color-mix(in srgb,currentColor 16%,transparent)}
