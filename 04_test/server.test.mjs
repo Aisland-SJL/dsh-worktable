@@ -1,6 +1,7 @@
 /** Routes of the built plugin. WT_SERVER points at the installed lib/index.js during packaging. */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { test } from 'node:test'
@@ -27,7 +28,7 @@ test('Only health and the random preview addresses are open', () => {
 })
 test('Anyone but the owner is refused before the request is read', async () => {
   const h = boot({ admit: () => ({ peer: owner }) }); const dir = join(temp, 'refused')
-  for (const peer of [agent, { principal: {} }, {}]) for (const path of ['/state', '/page', '/folder']) { const r = await call(h, '/api/worktable' + path, { body: { path: dir }, peer }); assert.equal(r.status, 403); assert.equal(r.read, false) }
+  for (const peer of [agent, { principal: {} }, {}]) for (const path of ['/state', '/page', '/folder', '/remove-info', '/remove']) { const r = await call(h, '/api/worktable' + path, { body: { path: dir }, peer }); assert.equal(r.status, 403); assert.equal(r.read, false) }
   assert.equal(existsSync(dir), false); h.close()
 })
 test('State: create once, change, and reject a broken change', async () => {
@@ -54,4 +55,40 @@ test('Sandboxed pages may read previews; the host check still runs and nothing e
   assert.deepEqual(ask('/api/worktable/preview-static/t/a'), { kind: 'allow' }); assert.equal(seen.at(-1).headers['sec-fetch-site'], undefined); assert.equal(seen.at(-1).headers.host, 'ok')
   assert.equal(ask('/api/worktable/preview-static/t/a', { headers: { ...headers, host: 'evil' } }), undefined); assert.equal(ask('/api/worktable/preview-static/t/a', { method: 'POST' }), undefined); assert.equal(ask('/api/worktable/preview-static/t/a', {}, 'required'), undefined)
   for (const path of ['/api/worktable/state', '/api/worktable/page', '/api/worktable/preview-staticX/a', '/']) assert.equal(ask(path), undefined, path); assert.equal(server.sandboxedPreviewAdmission({ get: () => ({}) }, { url: 'http://ok/api/worktable/preview-static/t/a' }, 'anonymous'), undefined)
+})
+
+const R = await load('server/remove.ts'); const M = await load('shared/model.ts')
+function deletion({ archive = false } = {}) {
+  const root = join(temp, 'del-' + Math.random().toString(36).slice(2)); const make = (n) => { const d = join(root, n); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'a.txt'), 'hello'); return d }
+  const mine = make('mine'); const spaces = [{ id: 'w1', path: mine, sessionIds: ['s1', 's2'] }]; const log = []
+  const act = (n) => async (s) => { log.push([n, s]); if (n === 'delete') for (const w of spaces) w.sessionIds = w.sessionIds.filter(x => x !== s) }
+  const registry = { archivedSessionIds: [], list: () => spaces, delete: async (id) => { log.push(['workspace', id]); spaces.splice(spaces.findIndex(w => w.id === id), 1); return true }, archiveSession: act('archive'), ...(archive ? {} : { deleteSession: act('delete') }) }
+  const p = (id, folder, sessionId) => ({ id, name: id, icon: '🧱', folder, sessionId, ...M.buildPreset('1'), chatW: 420, chatSide: 'right' })
+  const doc = { ...M.emptyDoc(), projects: { a: p('a', mine, 's1') }, order: ['a'] }; const data = join(root, 'dsh'); mkdirSync(data)
+  return { root, mine, make, spaces, log, doc, p, data, r: new R.Remover(() => registry, data, join(data, 'later.json')), registry }
+}
+test('Deleting removes exactly the chosen conversations and folder', async () => {
+  const x = deletion(); const info = await x.r.info(x.doc, 'a'); assert.equal(info.mode, 'delete'); assert.equal(info.folder.files, 1); assert.equal(info.folder.bytes, 5); assert.equal(info.folder.blocked, undefined)
+  await x.r.remove(x.doc, 'a', ['s1'], false); assert.deepEqual(x.log, [['delete', 's1']]); assert.ok(existsSync(x.mine), 'the folder was not chosen')
+  await x.r.remove(x.doc, 'a', ['s2'], true); assert.ok(!existsSync(x.mine)); assert.deepEqual(x.log.slice(1), [['delete', 's2'], ['workspace', 'w1']]); assert.deepEqual(readdirSync(x.root).filter(n => n.startsWith('mine')), [])
+})
+test('A conversation DSH holds open is archived now and deleted at the next start, unless it was taken back', async () => {
+  const x = deletion(); const g = x.registry; const real = g.deleteSession; g.archivedSessionIds = []; g.archiveSession = async id => { x.log.push(['archive', id]); g.archivedSessionIds.push(id) }
+  g.deleteSession = async () => { throw Object.assign(new Error('held'), { name: 'SessionAlreadyOwnedError' }) }
+  assert.deepEqual(await x.r.remove(x.doc, 'a', ['s1', 's2'], false), { sessions: 2, later: 2 }); assert.deepEqual(x.log.slice(0, 2), [['archive', 's1'], ['archive', 's2']])
+  await x.r.finish(); assert.ok(existsSync(join(x.data, 'later.json')), 'still held: tried again next time')
+  const cache = join(x.data, 'storages', 'session_projcache', 'sessions'); mkdirSync(cache, { recursive: true }); for (const id of ['s1', 's2']) writeFileSync(join(cache, id + '.json'), '{}')
+  g.archivedSessionIds = ['s1']; g.deleteSession = real; x.log.length = 0; await x.r.finish(); assert.deepEqual(readdirSync(cache), ['s2.json']); assert.deepEqual(x.log, [['delete', 's1']]); assert.ok(!existsSync(join(x.data, 'later.json')))
+  g.deleteSession = async () => { throw new Error('disk') }; await assert.rejects(x.r.remove(x.doc, 'a', ['s1'], false), /disk/)
+})
+test('DSH 0.3 archives instead, and an entry with only archived conversations goes too', async () => {
+  const x = deletion({ archive: true }); assert.equal((await x.r.info(x.doc, 'a')).mode, 'archive'); await x.r.remove(x.doc, 'a', ['s1', 's2'], false); assert.deepEqual(x.log, [['archive', 's1'], ['archive', 's2'], ['workspace', 'w1']]); assert.ok(existsSync(x.mine))
+})
+test('Nothing of another project, of the system or of DSH can be deleted', async () => {
+  const x = deletion(); x.doc.projects.b = x.p('b', join(x.mine, 'inner'), 's2'); mkdirSync(join(x.mine, 'inner'))
+  await assert.rejects(x.r.remove(x.doc, 'a', ['s2'], false), /不属于/); await assert.rejects(x.r.remove(x.doc, 'a', ['s9'], false), /不属于/); assert.equal((await x.r.info(x.doc, 'a')).folder.blocked, 'shared'); await assert.rejects(x.r.remove(x.doc, 'a', ['s1'], true), /不能删除/)
+  assert.deepEqual(x.log, [], 'a refusal comes before any deletion'); assert.ok(existsSync(join(x.mine, 'a.txt')))
+  for (const path of [homedir(), resolve(homedir(), '..'), resolve('/'), x.data, x.root, join(homedir(), 'Documents')]) { if (existsSync(path)) assert.equal(await R.refusal(path, x.data, []), 'protected', path) }
+  assert.equal(await R.refusal(join(x.root, 'none'), x.data, []), 'missing'); assert.equal(await R.refusal(x.make('free'), x.data, [x.mine]), undefined)
+  assert.ok(R.within('/a/b', '/a/b/c')); assert.ok(!R.within('/a/b', '/a/bc')); assert.ok(R.within('/a/b', '/a/b/..c'))
 })

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -36,6 +36,7 @@ const browser = await chromium.launch({ args: ['--enable-features=IsolateSandbox
 const win = n => page.locator(`.wt-win[data-number="${n}"]:visible`); const see = (n, re) => win(n).filter({ hasText: re }).waitFor()
 const doc = () => page.evaluate(() => fetch('/api/worktable/state').then(r => r.json())).then(r => r.doc)
 const ask = async (n, text) => { const w = win(n); if (!await w.locator('.wt-pick textarea').count()) await w.getByLabel('New tab').click(); await w.locator('.wt-pick textarea').fill(text); await page.keyboard.press('Enter') }
+let trashed; let erases = false; const stored = id => readdirSync(join(root, 'home'), { recursive: true }).filter(f => String(f).includes(id))
 const type = async (n, text) => { await win(n).locator('.xterm').click(); await page.keyboard.type(text + '\n') }
 // DSH opens cmd on Windows; the checks below are written for PowerShell.
 const ready = async (n) => { await win(n).locator('.xterm').waitFor(); await page.waitForTimeout(800); if (shell) { await type(n, 'powershell -NoLogo -NoProfile'); await see(n, /PS \w:/); await page.waitForTimeout(500) } }
@@ -100,8 +101,18 @@ try {
   await step('Closing leaves DSH as it was', async () => {
     await page.getByLabel('Close project').click(); await page.locator('.wt-space').waitFor({ state: 'hidden' }); assert.equal(await page.locator('[data-worktable]').count(), 0); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
   })
-  await step('After DSH restarts the projects are there and the terminal starts again by itself', async () => {
-    await stop(); await start(); await page.goto(url); await ready(3); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
+  await step('Deleting a project can take its conversation and folder with it, and leaves nothing in the sidebar', async () => {
+    const dir = join(work, 'trash-me'); const row = page.locator('.wt-row', { hasText: 'Trash me' }); const add = async () => { await page.getByLabel('Add project').first().click(); await page.locator('.wt-modal input').first().fill('Trash me'); await page.locator('.wt-folder input').fill(dir); await page.locator('.wt-modal button[type=submit]').click(); await page.locator('.wt-bar:visible', { hasText: 'Trash me' }).waitFor() }
+    const erase = async () => { await row.hover(); await row.getByLabel(/^More/).click(); await page.getByRole('menuitem', { name: 'Delete…' }).click(); await page.locator('.wt-del').waitFor() }; const entry = page.locator('[role=tree]', { hasText: 'trash-me' })
+    await add(); await ask(1, 'a page'); await win(1).locator('iframe').waitFor(); await page.getByText('It loaded without errors').last().waitFor(); assert.ok(existsSync(join(dir, 'w1.html')))
+    const p = Object.values((await doc()).projects).find(x => x.name === 'Trash me'); trashed = p.sessionId; assert.ok(stored(trashed).length); erases = (await page.evaluate(id => fetch('/api/worktable/remove-info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).then(r => r.json()), p.id)).mode === 'delete'
+    await erase(); await page.locator('.wt-del', { hasText: '1 files' }).waitFor(); await page.locator('.wt-del input').first().uncheck(); await page.locator('.wt-destroy').click(); await row.waitFor({ state: 'detached' }); assert.ok(existsSync(join(dir, 'w1.html'))); await entry.waitFor()
+    await page.getByText('Undo').click(); await row.waitFor()
+    await erase(); await page.locator('.wt-del input').nth(1).check(); await page.locator('.wt-destroy').click(); await row.waitFor({ state: 'detached' }); assert.ok(!existsSync(dir)); assert.deepEqual(readdirSync(work).filter(n => n.includes('trash')), [])
+    await entry.waitFor({ state: 'detached' }); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
+  })
+  await step('After DSH restarts nothing of the deleted conversation is left on disk (DSH 0.4), the projects are there and the terminal starts again by itself', async () => {
+    await stop(); await start(); if (erases) for (let i = 0; stored(trashed).length; i++) { assert.ok(i < 40, 'left: ' + stored(trashed)); await new Promise(r => setTimeout(r, 250)) } await page.goto(url); await ready(3); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
   })
 } finally { await browser.close(); await stop().catch(() => {}); model.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
 console.log(failed ? `${failed} step(s) failed` : 'end to end passed'); process.exit(failed ? 1 : 0)

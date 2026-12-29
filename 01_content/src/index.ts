@@ -6,6 +6,7 @@ import { cleanTheme, MAX_PAGE_DATA, PageData, preparePage, type PageTheme } from
 import { createPreviewFiles, PREVIEW_CSP, PREVIEW_PREFIX } from './server/previewFiles'
 import { rejectionText, routeRejection } from './server/requestAuth'
 import { dshHome } from './server/home'
+import { Remover } from './server/remove'
 import { DocStore } from './server/store'
 import { PageReports, registerTool } from './server/tool'
 import { isAbs } from './shared/model'
@@ -80,6 +81,9 @@ export function apply(ctx: any): void {
   const store = new DocStore(dir, warn)
   const data = new PageData(join(dir, 'pages'))
   const reports = new PageReports()
+  let registry: any
+  const remover = new Remover(() => registry, dshHome(), join(dir, 'delete-on-start.json'))
+  ctx.inject(['workspaceRegistry'], (c: any) => { registry = c.workspaceRegistry; void remover.finish().catch(error => warn('deleting conversations: ' + (error?.message ?? error))) })
   const previews = createPreviewFiles()
   /** Entry page of each preview address, so only that file gets the prelude and its saved data. */
   const entries = new Map<string, { path: string; theme: PageTheme }>()
@@ -185,6 +189,18 @@ export function apply(ctx: any): void {
   route(API + '/asset/sea.jpg', ['GET', 'HEAD'], (req, res) => {
     res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=604800', 'content-length': String(sea.byteLength) })
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(sea))
+  })
+
+  // What deleting a project would take with it, and doing it. The project itself is taken out by the browser afterwards.
+  const current = async (): Promise<NonNullable<ReturnType<DocStore['get']>>> => { await store.load(); const doc = store.get(); if (!doc) throw new HttpError(409, '还没有项目数据'); return doc }
+  route(API + '/remove-info', ['POST'], async (req, res) => { json(res, 200, await remover.info(await current(), String((await body(req)).id))) })
+  route(API + '/remove', ['POST'], async (req, res) => {
+    const input = await body(req)
+    if (!Array.isArray(input.sessions) || input.sessions.length > 500 || input.sessions.some((x: unknown) => typeof x !== 'string')) throw new HttpError(400, '请求格式不正确')
+    const doc = await current(); const folder = doc.projects[String(input.id)]?.folder
+    const done = await remover.remove(doc, String(input.id), input.sessions, input.folder === true)
+    if (input.folder === true && folder) await data.forget(folder)
+    json(res, 200, done)
   })
 
   // Create one folder inside an existing one. Never creates a chain of folders from a typo.

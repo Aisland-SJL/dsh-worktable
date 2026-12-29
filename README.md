@@ -9,7 +9,7 @@
 
 **A workbench for DeepSeek Harness.** Every project is a set of windows beside your conversation, and a control room shows all projects at a glance.
 
-> Version **1.0.0-beta.3**, a complete rewrite. It declares support for DSH 0.3.0-rc.1 up to, not including, 0.5. The full flow was tested on 0.3.0-rc.4 and 0.4.0-rc.1 in an isolated Web profile on Linux with a simulated model. Windows, macOS, Desktop and the real model have not been accepted yet. DSH below 0.3 stays on 0.6.6.
+> Version **1.0.0-beta.4**, a complete rewrite. It declares support for DSH 0.3.0-rc.1 up to, not including, 0.5. The full flow was tested on 0.3.0-rc.4 and 0.4.0-rc.1 in an isolated Web profile on Linux with a simulated model. Windows, macOS, Desktop and the real model have not been accepted yet. DSH below 0.3 stays on 0.6.6.
 
 ## What it does
 

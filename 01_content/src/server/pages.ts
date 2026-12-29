@@ -4,9 +4,10 @@
  * theme, and a way to say what went wrong. The page can only reach its own storage record.
  */
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Script } from 'node:vm'
+import { within } from './remove'
 
 export const MAX_PAGE_DATA = 2 * 1024 * 1024
 export interface PageTheme { dark: boolean; vars: Record<string, string> }
@@ -29,6 +30,13 @@ export class PageData {
     try { return cleanData(JSON.parse(await readFile(this.file(page), 'utf8')).data) } catch (error: any) {
       if (error?.code === 'ENOENT' || error instanceof SyntaxError) return {}
       throw error
+    }
+  }
+  /** Drop what pages in a deleted folder had saved. */
+  async forget(folder: string): Promise<void> {
+    for (const name of await readdir(this.dir).catch(() => [] as string[])) {
+      if (!name.endsWith('.json')) continue
+      try { if (within(folder, JSON.parse(await readFile(join(this.dir, name), 'utf8')).page)) await rm(join(this.dir, name), { force: true }) } catch { /* unreadable records are harmless */ }
     }
   }
   write(page: string, data: unknown): Promise<void> {

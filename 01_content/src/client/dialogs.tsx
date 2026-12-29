@@ -100,7 +100,7 @@ function EditDialog({ p }: { p: Project }): ReactNode {
         <div className="wt-field"><span>{t('图标', 'Icon')}</span><IconPick value={icon} onPick={setIcon} /></div>
         <div className="wt-field"><span>{t('对话', 'Conversation')}</span><div className="wt-line"><b>{session(p.sessionId)?.title || t('没有连接', 'Not connected')}</b><button type="button" className="wt-btn wt-small" onClick={() => app.setUi({ dialog: { kind: 'bind', id: p.id } })}>{t('更换', 'Change')}</button></div></div>
         {p.folder && <div className="wt-field"><span>{t('文件夹', 'Folder')}</span><div className="wt-line wt-path">{p.folder}</div></div>}
-        <div className="wt-foot"><button type="button" className="wt-btn wt-danger" onClick={() => app.setUi({ dialog: { kind: 'delete', id: p.id } })}>{t('移除项目', 'Remove project')}</button><span className="wt-gap" />
+        <div className="wt-foot"><button type="button" className="wt-btn wt-danger" onClick={() => app.setUi({ dialog: { kind: 'delete', id: p.id } })}>{t('删除项目', 'Delete project')}</button><span className="wt-gap" />
           <button type="button" className="wt-btn" onClick={shut}>{t('取消', 'Cancel')}</button><button type="submit" className="wt-btn wt-primary">{t('保存', 'Save')}</button></div>
       </form>
     </Modal>
@@ -156,6 +156,48 @@ function SettingsDialog(): ReactNode {
   )
 }
 
+const size = (n: number): string => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(1) + ' GB'
+/** Says exactly what goes and what stays before anything is deleted. */
+function DeleteDialog({ p }: { p: Project }): ReactNode {
+  const host = useHost(); const doc = useDoc()
+  const [info, setInfo] = useState<app.RemoveInfo | null>(null); const [chat, setChat] = useState(true); const [files, setFiles] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState('')
+  useEffect(() => { void app.removeInfo(p.id).then(setInfo, e => setError(said(e))) }, [p.id])
+  const own = session(p.sessionId)
+  const inUse = new Set([...Object.values(doc.projects).filter(x => x.id !== p.id).map(x => x.sessionId), doc.console.sessionId])
+  const same = (a?: string, b?: string): boolean => !!a && !!b && a.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase() === b.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase()
+  const shared = !!p.sessionId && inUse.has(p.sessionId)
+  const rest = [...host.sessions.values()].filter(s => !s.child && s.id !== p.sessionId && !inUse.has(s.id) && same(s.cwd, p.folder))
+  const others = rest.filter(s => !s.blank); const folder = info?.folder; const canChat = !!own && !shared && !!info?.mode
+  const withChat = canChat && (chat || files); const forever = info?.mode === 'delete'
+  const go = async (): Promise<void> => {
+    if (!withChat && !files) { app.removeItem(p.id); return }
+    setBusy(true); setError('')
+    // Unused empty conversations of the same folder are not worth a question.
+    const ids = [...(withChat ? [own!.id] : []), ...(files && info?.mode ? others.map(s => s.id) : []), ...(info?.mode && folder?.blocked !== 'missing' && (files || !others.length) ? rest.filter(s => s.blank).map(s => s.id) : [])]
+    try { await app.destroy(p.id, ids, files) } catch (e) { setError(said(e)); setBusy(false) }
+  }
+  const blocked = folder?.blocked === 'missing' ? t('文件夹已经不在了', 'The folder is already gone') : folder?.blocked === 'shared' ? t('其他项目或工作区也在用它，所以不能在这里删除', 'Another project or workspace uses it, so it cannot be deleted here') : folder?.blocked ? t('这是系统或 DSH 的文件夹，不能在这里删除', 'This is a system or DSH folder and cannot be deleted here') : ''
+  return (
+    <Modal open onClose={busy ? () => {} : shut} title={t(`删除「${p.name}」`, `Delete "${p.name}"`)} closeLabel={t('关闭', 'Close')} contentClassName="wt-root wt-modal">
+      <div className="wt-del">
+        {own && <label data-off={!canChat || files || undefined}><input type="checkbox" checked={withChat} disabled={!canChat || files || busy} onChange={e => setChat(e.target.checked)} />
+          <span><b>{t('删除它的对话', 'Delete its conversation')}</b><small>{own.title || t('未命名对话', 'Untitled')}{shared ? t('。其他项目也在用，会保留', '. Another project uses it, so it is kept') : info && !info.mode ? t('。这个版本的 DSH 不支持', '. Not supported by this DSH version') : ''}</small></span></label>}
+        {folder && <label data-off={!!blocked || undefined}><input type="checkbox" checked={files} disabled={!!blocked || busy} onChange={e => setFiles(e.target.checked)} />
+          <span><b>{t('删除文件夹和里面的所有文件', 'Delete the folder and everything in it')}</b><small className="wt-path">{folder.path}</small>
+            <small>{blocked || t(`${folder.more ? '超过 ' : ''}${folder.files} 个文件，${size(folder.bytes)}`, `${folder.more ? 'More than ' : ''}${folder.files} files, ${size(folder.bytes)}`) + (folder.git ? t('，包含一个 Git 仓库', ', includes a Git repository') : '')}</small>
+            {files && others.length > 0 && <small className="wt-err">{t(`这个文件夹里的另外 ${others.length} 个对话也会删除：`, `${others.length} more conversations of this folder go too: `)}{others.slice(0, 3).map(s => s.title || t('未命名对话', 'Untitled')).join(t('、', ', '))}{others.length > 3 ? '…' : ''}</small>}</span></label>}
+        {!info && !error && <i className="wt-spin" />}
+        <p className="wt-muted">{!withChat && !files ? t('只从工作台移除，对话和文件都保留。', 'Only takes it off the Worktable. The conversation and files stay.')
+          : files && withChat && forever ? t('文件和对话都会永久删除，不能恢复。', 'The files and the conversation are deleted for good.')
+          : [files ? t('文件会永久删除，不能恢复。', 'Files are deleted for good.') : '', withChat ? forever ? t('对话会永久删除，不能恢复。', 'The conversation is deleted for good.') : t('你的 DSH 版本只能归档对话：它会从列表里消失，在 DSH 的归档里还能找到。', 'Your DSH version can only archive conversations: it leaves the list and stays in DSH\'s archive.') : ''].filter(Boolean).join(' ')}</p>
+      </div>
+      {error && <p className="wt-err" role="alert">{error}</p>}
+      <div className="wt-foot"><span className="wt-gap" /><button type="button" className="wt-btn" disabled={busy} onClick={shut}>{t('取消', 'Cancel')}</button>
+        <button type="button" className="wt-btn wt-destroy" disabled={busy || !info && !error} onClick={() => void go()}>{busy && <i className="wt-spin" />}{withChat || files ? t('删除', 'Delete') : t('移除', 'Remove')}</button></div>
+    </Modal>
+  )
+}
+
 export function Dialogs(): ReactNode {
   const { dialog } = app.useUi(); const doc = useDoc()
   if (!dialog) return null
@@ -165,9 +207,9 @@ export function Dialogs(): ReactNode {
   if (dialog.kind === 'link') return <LinkDialog key={dialog.id} id={dialog.id} />
   if (dialog.kind === 'settings') return <SettingsDialog />
   if (dialog.kind === 'folder') return <Modal open onClose={() => dialog.done(null)} title={t('选择文件夹', 'Choose a folder')} closeLabel={t('关闭', 'Close')} contentClassName="wt-root wt-modal"><FolderBrowser start={dialog.start} onDone={dialog.done} /></Modal>
-  const item = doc.projects[dialog.id] ?? doc.links[dialog.id]
-  if (!item) return null
-  return <Modal open onClose={shut} title={t(`移除「${item.name}」？`, `Remove "${item.name}"?`)} closeLabel={t('关闭', 'Close')} contentClassName="wt-root wt-modal">
-    <p>{t('只从工作台移除。文件夹、文件和对话都不会删除。', 'It is only removed from the Worktable. The folder, files and conversation are kept.')}</p>
-    <div className="wt-foot"><span className="wt-gap" /><button type="button" className="wt-btn" onClick={shut}>{t('取消', 'Cancel')}</button><button type="button" className="wt-btn wt-danger" onClick={() => app.removeItem(dialog.id)}>{t('移除', 'Remove')}</button></div></Modal>
+  const p = doc.projects[dialog.id]; const link = doc.links[dialog.id]
+  if (p) return <DeleteDialog key={p.id} p={p} />
+  if (!link) return null
+  return <Modal open onClose={shut} title={t(`移除「${link.name}」？`, `Remove "${link.name}"?`)} closeLabel={t('关闭', 'Close')} contentClassName="wt-root wt-modal">
+    <div className="wt-foot"><span className="wt-gap" /><button type="button" className="wt-btn" onClick={shut}>{t('取消', 'Cancel')}</button><button type="button" className="wt-btn wt-danger" onClick={() => app.removeItem(link.id)}>{t('移除', 'Remove')}</button></div></Modal>
 }

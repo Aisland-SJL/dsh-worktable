@@ -151,6 +151,22 @@ export function showConsoleChat(on: boolean): void {
   const sid = beside(CONSOLE_ID)
   if (on && sid && ui.open === CONSOLE_ID) go(sid)
 }
+export interface RemoveInfo { mode: 'delete' | 'archive' | null; folder?: { path: string; files: number; bytes: number; more: boolean; git: boolean; blocked?: 'missing' | 'protected' | 'shared' } }
+/** The Host answers from its own copy, so a project added a moment ago has to be saved first. */
+export const removeInfo = async (id: string): Promise<RemoveInfo> => { await sync.flush(); return api('/remove-info', { id }) }
+/** Delete the conversations and folder the person ticked, then take the project out. Cannot be undone. */
+export async function destroy(id: string, sessions: string[], folder: boolean): Promise<void> {
+  const p = project(id); if (!p) return
+  await sync.flush()
+  // DSH must not keep a conversation or a shell open in what is about to go.
+  if (ui.open === id) close(!sessions.includes(back ?? ''))
+  setUi({ recent: ui.recent.filter(x => x !== id) })
+  for (const w of Object.values(p.wins)) for (const tab of w.tabs) if (tab.kind === 'terminal' && tab.sessionId) endTerminal(tab.sessionId, tab.id)
+  const { later } = await api<{ later: number }>('/remove', { id, sessions, folder })
+  const item = p.name
+  sync.edit((d) => { const { [id]: _gone, ...projects } = d.projects; return { ...d, projects, order: d.order.filter(x => x !== id) } })
+  setUi({ dialog: null }); toast(later ? t(`已删除「${item}」。DSH 还占用着它的对话，下次启动 DSH 时会彻底删掉`, `"${item}" deleted. DSH still holds its conversation, which is erased the next time DSH starts`) : t(`已删除「${item}」`, `"${item}" deleted`))
+}
 export function removeItem(id: string): void {
   const before = sync.get().doc
   const item = before.projects[id] ?? before.links[id]

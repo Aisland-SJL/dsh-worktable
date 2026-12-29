@@ -26,6 +26,9 @@
 .wt-root .wt-primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);box-shadow:none}
 .wt-root .wt-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
 .wt-root .wt-danger{color:var(--bad)}
+.wt-root .wt-destroy{background:var(--bad);color:#fff}.wt-root .wt-destroy:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 86%,#000)}
+.wt-del{display:flex;flex-direction:column;gap:14px}.wt-del~*{margin-top:14px}.wt-del label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.wt-del label[data-off]{cursor:default}.wt-del input{margin:2px 0 0;width:15px;height:15px;flex:none;accent-color:var(--a)}
+.wt-del span{display:flex;flex-direction:column;gap:3px;min-width:0}.wt-del b{font-weight:500}.wt-del small{font-size:12px;color:var(--t2);overflow-wrap:anywhere}.wt-del small.wt-err{color:var(--bad)}
 .wt-note{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;padding:24px;text-align:center;color:var(--t2)}
 
 /* Sidebar */

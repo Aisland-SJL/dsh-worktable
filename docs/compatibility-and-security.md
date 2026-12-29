@@ -17,8 +17,10 @@
 | `/api/worktable/template` | GET | 登录用户 | 界面样式和模板 |
 | `/api/worktable/asset/sea.jpg` | GET/HEAD | 登录用户 | 控制室默认背景 |
 | `/api/worktable/folder` | POST | 登录用户 | 在已存在的文件夹里新建一个文件夹 |
+| `/api/worktable/remove-info` | POST | 登录用户 | 列出删除一个项目会涉及的文件夹、文件数和大小，只读 |
+| `/api/worktable/remove` | POST | 登录用户 | 永久删除用户勾选的对话和文件夹；只接受这个项目自己的，系统、DSH 和共用的文件夹会拒绝 |
 
-终端、文件列表和文件预览走 DSH 自己的接口和权限，工作台不再提供终端、Git 或写文件接口。
+终端、文件列表和文件预览走 DSH 自己的接口和权限，工作台不再提供终端、Git 或写文件接口。AI 的工具不能删除项目、对话或文件夹。
 
 ## 网页隔离
 

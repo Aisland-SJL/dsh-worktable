@@ -37,7 +37,7 @@ function Row({ item, on, onDone, drag }: { item: Item; on: boolean; onDone?(): v
         items={[
           { id: 'edit', label: t('设置', 'Settings'), icon: <Icon.Pen /> }, ...(p ? [{ id: 'bind', label: t('更换对话', 'Change conversation'), icon: <Icon.Chat /> }] : []),
           { id: 'up', label: t('上移', 'Move up'), icon: <Icon.Up /> }, { id: 'down', label: t('下移', 'Move down'), icon: <span style={{ rotate: '180deg', display: 'flex' }}><Icon.Up /></span> },
-          { id: 'hide', label: t('隐藏', 'Hide'), icon: <Icon.EyeOff /> }, { type: 'separator' as const, id: 's' }, { id: 'delete', label: t('移除', 'Remove'), icon: <Icon.Trash />, danger: true },
+          { id: 'hide', label: t('隐藏', 'Hide'), icon: <Icon.EyeOff /> }, { type: 'separator' as const, id: 's' }, { id: 'delete', label: p ? t('删除…', 'Delete…') : t('移除', 'Remove'), icon: <Icon.Trash />, danger: true },
         ]}
         onSelect={(id: string) => {
           setMenu(false)
