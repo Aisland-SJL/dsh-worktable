@@ -58,6 +58,7 @@ npm run pack
 ```
 
 - **构建必须在 `01_content` 下执行**，否则 lib 会写到仓库根，宿主仍加载旧文件。
+- **合并前 CI 必须通过**（用户 2026-12-29 定）：`.github/workflows/ci.yml` 在 Ubuntu 和 Windows 上对 DSH 0.3 和 0.4 各跑一遍 `npm run pack`。合并本身仍要等用户点头。
 - **`npm run pack` 是唯一的打包入口**，禁止裸 `npm pack` 或手工 tar。它依次做：身份与版本一致性、单元测试、构建、7 文件结构、独立目录安装并导入、客户端加载门禁、安装产物的路由测试、真实 DSH 端到端、双资产同一 SHA。脚本不推送、不打 tag、不发布。
 - 端到端需要设置 `WT_DSH`（多个 DSH 目录用逗号分隔），没有设置时脚本会明确写「没有做」，不能当作通过。**发布前 0.3 和 0.4 都要跑。**
 - 端到端只使用临时 DSH_HOME、随机端口和本地模拟模型，不碰正式 DSH，不花模型额度。它需要 PATH 上有 pnpm 和 Node 24；`WT_PLAYWRIGHT` 可以指定 Playwright 的位置。
