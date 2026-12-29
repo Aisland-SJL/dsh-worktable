@@ -129,7 +129,8 @@ const tgz = join(work, 'pack', packedName)
 console.log('[release-prep] packed: ' + packedName)
 
 // ---------- 4. 结构清单断言（精确到文件，不含源码/映射） ----------
-const listTar = spawnSync('tar', ['-tzf', tgz], { encoding: 'utf8' })
+// 只传文件名：GNU tar（Git Bash）会把 D:\\... 的盘符当成远程主机
+const listTar = spawnSync('tar', ['-tzf', packedName], { encoding: 'utf8', cwd: join(work, 'pack') })
 if (listTar.status !== 0) { console.error('[release-prep] FAIL: tar -tzf'); process.exit(1) }
 const entries = listTar.stdout.split(/\r?\n/).filter(Boolean)
 const EXPECTED = [

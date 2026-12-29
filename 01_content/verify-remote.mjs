@@ -14,7 +14,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execPath } from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -69,7 +69,7 @@ console.log('[verify-remote] GET ' + fixedUrl)
 if (!httpGet(fixedUrl, fixedFile)) { console.error('[verify-remote] FAIL: download fixed-name asset'); process.exit(1) }
 
 // 2. 解包读版本，拼版本化 URL 并下载
-const listTar = spawnSync('tar', ['-tzf', fixedFile], { encoding: 'utf8' })
+const listTar = spawnSync('tar', ['-tzf', basename(fixedFile)], { encoding: 'utf8', cwd: dirname(fixedFile) })
 if (listTar.status !== 0) { console.error('[verify-remote] FAIL: tar -tzf'); process.exit(1) }
 const entries = listTar.stdout.split(/\r?\n/).filter(Boolean)
 const EXPECTED = ['package/LICENSE','package/README.md','package/cordis.patch.yml','package/dsh.plugin.json','package/lib/client.js','package/lib/index.js','package/package.json']
@@ -77,7 +77,7 @@ const okStruct = entries.length === EXPECTED.length && EXPECTED.every((e) => ent
 if (!okStruct) { console.error('[verify-remote] FAIL: structure mismatch: ' + entries.join(',')); process.exit(1) }
 console.log('[verify-remote] structure ok (7 files)')
 const ext = join(work, 'ext'); mkdirSync(ext, { recursive: true })
-const x = spawnSync('tar', ['-xzf', fixedFile, '-C', ext])
+const x = spawnSync('tar', ['-xzf', relative(ext, fixedFile)], { cwd: ext })
 if (x.status !== 0) { console.error('[verify-remote] FAIL: tar extract'); process.exit(1) }
 const pkg = JSON.parse(readFileSync(join(ext, 'package', 'package.json'), 'utf8'))
 const manifest = JSON.parse(readFileSync(join(ext, 'package', 'dsh.plugin.json'), 'utf8'))
