@@ -93,11 +93,17 @@ export function pathOfAddress(address: string): string | null {
 }
 
 // ── View ────────────────────────────────────────────────────────────────────
-export class Guard extends Component<{ children: ReactNode; label: string }, { error: string | null }> {
+/**
+ * Keeps an error inside the part it happened in: DSH takes a plugin out of the page when one gets through.
+ * With `onError` the part disappears and the caller says why; it is tried again when `reset` changes.
+ */
+export class Guard extends Component<{ children: ReactNode; label: string; reset?: unknown; onError?(message: string): void }, { error: string | null }> {
   state = { error: null as string | null }
   static getDerivedStateFromError(error: any): { error: string } { return { error: String(error?.message ?? error) } }
-  componentDidCatch(error: unknown): void { console.error('[dsh-worktable]', this.props.label, error) }
+  componentDidCatch(error: unknown): void { console.error('[dsh-worktable]', this.props.label, error); this.props.onError?.(this.state.error ?? String(error)) }
+  componentDidUpdate(before: { reset?: unknown }): void { if (this.state.error !== null && before.reset !== this.props.reset) this.setState({ error: null }) }
   render(): ReactNode {
+    if (this.state.error !== null && this.props.onError) return null
     return this.state.error === null ? this.props.children : (
       <div className="wt-note"><p>{t('这里出错了：', 'Something went wrong: ') + this.state.error}</p>
         <button className="wt-btn" onClick={() => this.setState({ error: null })}>{t('重试', 'Try again')}</button></div>

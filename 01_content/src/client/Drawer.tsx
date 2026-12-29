@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Menu, Toast, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Guard } from './official'
 import { CONSOLE_ID, type Link, type Project } from '../shared/model'
 import { importLayout } from '../shared/import06'
 import * as app from './app'
@@ -102,7 +103,8 @@ function Problem(): ReactNode {
     {!s.ready && /0\.6 project list/.test(s.error) && <button type="button" className="wt-btn wt-small" onClick={() => void sync.startEmpty().catch(e => app.toast(String(e?.message ?? e)))}>{t('从空的开始（旧数据保留）', 'Start empty (old data is kept)')}</button>}</div>
 }
 
-export function Drawer({ wide, renderSlot }: { wide: boolean; renderSlot: any }): ReactNode {
+export function Drawer(props: { wide: boolean; renderSlot: any }): ReactNode { return <Guard label="sidebar"><Sidebar {...props} /></Guard> }
+function Sidebar({ wide, renderSlot }: { wide: boolean; renderSlot: any }): ReactNode {
   const ui = app.useUi(); useHost()
   const s = useSync(); const waiting = useWaiting()
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLD) === '1' } catch { return false } })
@@ -126,7 +128,7 @@ export function Drawer({ wide, renderSlot }: { wide: boolean; renderSlot: any })
     </div>
   )
   const body = <><Problem />{query !== null && <input className="wt-find" autoFocus value={query} onChange={e => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(null) }} placeholder={t('搜索项目', 'Search projects')} aria-label={t('搜索项目', 'Search projects')} />}
-    {s.ready ? <List query={query ?? ''} renderSlot={renderSlot} onDone={wide ? undefined : () => setPop(null)} /> : !s.error && <p className="wt-muted wt-none"><i className="wt-spin" /></p>}</>
+    {s.ready ? <Guard label="list"><List query={query ?? ''} renderSlot={renderSlot} onDone={wide ? undefined : () => setPop(null)} /></Guard> : !s.error && <p className="wt-muted wt-none"><i className="wt-spin" /></p>}</>
   return (<>
     {wide ? <section className="wt-root wt-drawer" aria-label={t('工作台', 'Worktable')}>{head}{!folded && body}</section> : (
       <div className="wt-root wt-rail"><Tooltip label={t('工作台', 'Worktable')} side="right"><button ref={rail} type="button" className="wt-ib wt-railBtn" aria-label={t('工作台', 'Worktable')} aria-expanded={!!pop} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPop(pop ? null : { left: r.right + 10, bottom: Math.max(8, innerHeight - r.bottom) }) }}><Icon.Bench size={18} />{waiting > 0 && <b className="wt-count">{waiting}</b>}</button></Tooltip>

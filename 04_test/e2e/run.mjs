@@ -43,6 +43,7 @@ const ready = async (n) => { await win(n).locator('.xterm').waitFor(); await pag
 let asked = 0; const cols = async (n) => { const id = ++asked; await type(n, `clear; echo "[${id}:${sh.width}]"`); const re = new RegExp(`\\[${id}:(\\d+)\\]`); await see(n, re); return Number(re.exec(await win(n).innerText())[1]) }
 /** A quick flick: one jump, straight into a page. */
 const flick = async (at, x) => { await page.mouse.move(at.x + at.width / 2, at.y + 200); await page.mouse.down(); await page.mouse.move(x, at.y + 200, { steps: 1 }); await page.mouse.up(); await page.waitForTimeout(700) }
+const crashes = []; page.on('console', m => { if (m.type() === 'error' && /slot entry crashed|\[dsh-worktable\]/.test(m.text())) crashes.push(m.text().slice(0, 300)) })
 let failed = 0
 // Each step builds on the one before, so the run stops at the first failure.
 const step = async (name, fn) => { if (failed) return; const t = Date.now(); try { await fn(); console.log(`ok    ${name} (${Date.now() - t} ms)`) } catch (error) { failed++; console.log(`FAIL  ${name}: ${String(error.message).slice(0, 700)}`); await page.screenshot({ path: join(tmpdir(), `wt-e2e-fail-${port}.png`) }) } }
@@ -101,6 +102,18 @@ try {
   await step('Closing leaves DSH as it was', async () => {
     await page.getByLabel('Close project').click(); await page.locator('.wt-space').waitFor({ state: 'hidden' }); assert.equal(await page.locator('[data-worktable]').count(), 0); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
   })
+  await step('A project can use an existing conversation, and every dialog opens', async () => {
+    const more = async (name, item) => { const row = page.locator('.wt-row', { hasText: name }); await row.hover(); await row.getByLabel(/^More/).click(); await page.getByRole('menuitem', { name: item }).click() }; const shut = async () => { await page.keyboard.press('Escape'); await page.locator('.wt-modal').waitFor({ state: 'detached' }) }
+    const sid = Object.values((await doc()).projects).find(p => p.name === 'Demo').sessionId; const list = page.locator('.wt-sessions button')
+    await page.getByLabel('Add project').first().click(); await page.locator('.wt-modal input').first().fill('Second'); await page.getByRole('button', { name: 'Use an existing one' }).click(); await list.first().waitFor()
+    await page.locator('.wt-search').fill('no such conversation'); await page.getByText('No conversations found').waitFor(); await page.locator('.wt-search').fill('demo'); await list.first().click(); await page.locator('.wt-modal button[type=submit]').click(); await page.locator('.wt-bar:visible', { hasText: 'Second' }).waitFor(); await page.waitForTimeout(700); assert.equal(Object.values((await doc()).projects).find(p => p.name === 'Second').sessionId, sid)
+    await more('Second', 'Change conversation'); await list.first().click(); await page.locator('.wt-modal').waitFor({ state: 'detached' }); await more('Second', 'Settings'); await page.locator('.wt-modal').getByRole('button', { name: 'Change' }).click(); await list.first().waitFor(); await shut()
+    await page.getByLabel('Worktable settings').click(); await page.locator('.wt-modal').waitFor(); await shut()
+    await page.getByLabel('Add project').first().click(); await page.locator('.wt-folder button').first().click(); await page.locator('.wt-dirs').waitFor(); await shut()
+    await page.getByLabel('Add project').first().click(); await page.getByRole('button', { name: 'Add a link instead' }).click(); await page.locator('.wt-modal input').first().waitFor(); await shut()
+    await page.locator('.wt-room').click(); await page.getByLabel('Appearance').first().click(); await page.locator('.wt-look').waitFor(); await page.getByLabel('Updates').first().click(); await page.getByText('Check daily').waitFor(); await page.getByLabel('Add a chat').click(); await list.first().waitFor(); await shut(); await page.getByLabel('Close control room').click()
+    await more('Second', 'Delete…'); await page.locator('.wt-del').waitFor(); await page.getByText('Another project uses it').first().waitFor(); await page.locator('.wt-destroy').click(); await page.locator('.wt-row', { hasText: 'Second' }).waitFor({ state: 'detached' })
+  })
   await step('Deleting a project can take its conversation and folder with it, and leaves nothing in the sidebar', async () => {
     const dir = join(work, 'trash-me'); const row = page.locator('.wt-row', { hasText: 'Trash me' }); const add = async () => { await page.getByLabel('Add project').first().click(); await page.locator('.wt-modal input').first().fill('Trash me'); await page.locator('.wt-folder input').fill(dir); await page.locator('.wt-modal button[type=submit]').click(); await page.locator('.wt-bar:visible', { hasText: 'Trash me' }).waitFor() }
     const erase = async () => { await row.hover(); await row.getByLabel(/^More/).click(); await page.getByRole('menuitem', { name: 'Delete…' }).click(); await page.locator('.wt-del').waitFor() }; const entry = page.locator('[role=tree]', { hasText: 'trash-me' })
@@ -114,5 +127,6 @@ try {
   await step('After DSH restarts nothing of the deleted conversation is left on disk (DSH 0.4), the projects are there and the terminal starts again by itself', async () => {
     await stop(); await start(); if (erases) for (let i = 0; stored(trashed).length; i++) { assert.ok(i < 40, 'left: ' + stored(trashed)); await new Promise(r => setTimeout(r, 250)) } await page.goto(url); await ready(3); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
   })
+  await step('No part of the Worktable crashed on the way', async () => { assert.deepEqual(crashes, []) })
 } finally { await browser.close(); await stop().catch(() => {}); model.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
 console.log(failed ? `${failed} step(s) failed` : 'end to end passed'); process.exit(failed ? 1 : 0)

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Modal, SearchField, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Guard } from './official'
 import { baseName, CONSOLE_ID, ICONS, isAbs, joinPath, uid, type Project } from '../shared/model'
 import * as app from './app'
 import { UpdatePanel } from './Console'
@@ -56,7 +57,7 @@ function SessionList({ folder, value, onPick }: { folder?: string; value?: strin
   const host = useHost(); const [q, setQ] = useState('')
   const rows = useMemo(() => [...host.sessions.values()].filter(s => !s.child && (!s.blank || s.id === value) && (s.title + ' ' + (s.cwd ?? '')).toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => Number(b.cwd === folder) - Number(a.cwd === folder) || b.updatedAt - a.updatedAt).slice(0, 80), [host.sessions, q, folder, value])
-  return <><SearchField placeholder={t('搜索对话', 'Search conversations')} value={q} onChange={setQ} onClear={() => setQ('')} />
+  return <><input type="search" className="wt-search" placeholder={t('搜索对话', 'Search conversations')} aria-label={t('搜索对话', 'Search conversations')} value={q} onChange={e => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />
     <div className="wt-sessions">{rows.map(s => <button key={s.id} type="button" aria-pressed={s.id === value} onClick={() => onPick(s.id)}><span>{s.title || t('未命名对话', 'Untitled')}</span><small>{s.cwd}</small></button>)}
       {!rows.length && <p className="wt-muted">{t('没有找到对话', 'No conversations found')}</p>}</div></>
 }
@@ -198,7 +199,12 @@ function DeleteDialog({ p }: { p: Project }): ReactNode {
   )
 }
 
+/** A dialog that fails closes and says so; the Worktable behind it stays. */
 export function Dialogs(): ReactNode {
+  const { dialog } = app.useUi()
+  return <Guard label="dialog" reset={dialog} onError={(m) => { app.setUi({ dialog: null }); app.toast(t('这个窗口没有打开：', 'This dialog did not open: ') + m) }}><Dialog /></Guard>
+}
+function Dialog(): ReactNode {
   const { dialog } = app.useUi(); const doc = useDoc()
   if (!dialog) return null
   if (dialog.kind === 'add') return <AddDialog />

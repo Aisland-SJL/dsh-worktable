@@ -378,7 +378,7 @@ export function Workspace(seat: SeatProps): ReactNode {
   const at = (e: RPointer): number => { const r = column.getBoundingClientRect(); return Math.round(Math.min(Math.max(side === 'right' ? r.right - e.clientX : e.clientX - r.left, MIN_CHAT), r.width - MIN_WORK)) }
   return createPortal(
     <div className="wt-root wt-space" data-side={side} hidden={!shown}>
-      {ui.recent.filter(id => id !== CONSOLE_ID && doc.projects[id]).sort().map(id => <ProjectView key={id} p={doc.projects[id]!} shown={shown && id === open} seat={seat} />)}
+      {ui.recent.filter(id => id !== CONSOLE_ID && doc.projects[id]).sort().map(id => <Guard key={id} label="project" reset={shown && id === open} onError={(m) => { app.close(); app.toast(t('这个项目没有打开：', 'This project did not open: ') + m) }}><ProjectView p={doc.projects[id]!} shown={shown && id === open} seat={seat} /></Guard>)}
       {isConsole && shown && <Guard label="control room"><Console /></Guard>}
       {chat && <div className="wt-chatEdge" role="separator" aria-orientation="vertical" aria-label={t('调整对话宽度', 'Resize the chat')} data-on={dragW !== null || undefined}
         onPointerDown={(e) => { if (e.button) return; grab(e); setDragW(chatW) }}
