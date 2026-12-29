@@ -12,7 +12,7 @@ after(()=>rmSync(temp,{recursive:true,force:true}))
 // Instrument filesystem scheduling only in the test bundle; production has no hooks.
 afterEach(()=>{ delete globalThis.__wtPreviewHooks })
 await build({
-  entryPoints:[fileURLToPath(new URL('../01_content/src/previewFiles.ts',import.meta.url))],
+  entryPoints:[fileURLToPath(new URL('../01_content/src/server/previewFiles.ts',import.meta.url))],
   bundle:true,platform:'node',format:'esm',outfile:join(temp,'preview.mjs'),
   plugins:[{name:'filesystem-race-fixture',setup(build){
     build.onResolve({filter:/^node:fs\/promises$/},args=>args.namespace==='race-fixture'?undefined:{path:args.path,namespace:'race-fixture'})

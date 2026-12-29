@@ -34,8 +34,8 @@ await build({
   define: { __WT_VERSION__: JSON.stringify(pkg.version) },
   format: 'esm',
   target: ['node22'],
-  external: ['@deepseek-ai/*', 'node:*', 'ws', 'node-pty'],
-  loader: { '.css': 'text', '.html': 'text' }, // 原生皮肤模板以文本嵌入服务端 bundle
+  external: ['@deepseek-ai/*', 'node:*'],
+  loader: { '.css': 'text', '.html': 'text', '.jpg': 'binary' }, // 皮肤模板和自带背景嵌入服务端 bundle
 })
 
 await build({
@@ -49,7 +49,8 @@ await build({
   target: ['es2022'],
   jsx: 'automatic',
   external: ['@deepseek-ai/*', 'react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'scheduler'],
-  loader: { '.css': 'text' }, // xterm.css 以文本内联进样式串（宿主不加载独立 css 文件）
+  loader: { '.css': 'text' }, // 宿主不加载独立 css 文件，样式以文本内联
+  minify: true,
   banner: clientBanner,
   footer: clientFooter,
   // 客户端自报版本（随 package.json version 走，发版即自动一致）

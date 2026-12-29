@@ -1,0 +1,86 @@
+/**
+ * End to end: installs a packed plugin into a throwaway DSH home, starts that DSH and uses it in Chromium.
+ *   node 04_test/e2e/run.mjs <dsh folder> <plugin.tgz>
+ * <dsh folder> comes from: npm install @deepseek-ai/dsh@<version> --prefix <folder>. Playwright and pnpm must be available.
+ * Never touches the real DSH: home, port, browser profile and model are all temporary.
+ */
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { delimiter, join, resolve } from 'node:path'
+import { startModel } from './model.mjs'
+
+const [dshDir, tgz] = process.argv.slice(2); if (!dshDir || !tgz) { console.error('usage: run.mjs <dsh folder> <plugin.tgz>'); process.exit(2) }
+const { chromium } = createRequire(process.env.WT_PLAYWRIGHT ?? import.meta.url)('playwright')
+const root = mkdtempSync(join(tmpdir(), 'wt-e2e-')); const work = join(root, 'work'); mkdirSync(work); writeFileSync(join(work, 'notes.md'), '# Notes heading\n\ntext')
+const port = await new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)) }) })
+const model = await startModel()
+const env = { ...process.env, DSH_HOME: join(root, 'home'), DEEPSEEK_API_KEY: 'sk-test', DEEPSEEK_BASE_URL: model.url, NO_PROXY: '127.0.0.1,localhost', PATH: [join(resolve(dshDir), 'node_modules', '.bin'), process.env.PATH].join(delimiter) }
+const shell = process.platform === 'win32'; let dsh; let url; let out = ''
+const plugin = join(root, 'plugin.tgz'); copyFileSync(tgz, plugin)
+const added = spawnSync('dsh', ['plugin', '--profile', 'web', 'add', 'file:' + plugin], { env, shell, encoding: 'utf8' }); assert.equal(added.status, 0, added.stdout + added.stderr)
+async function start() {
+  out = ''; dsh = spawn('dsh', ['web', '--no-open', '--port', String(port)], { env, shell, detached: !shell }); dsh.stdout.on('data', d => { out += d }); dsh.stderr.on('data', d => { out += d })
+  for (let i = 0; i < 120 && !/http:\/\/\S+/.test(out); i++) await new Promise(r => setTimeout(r, 250)); url = /http:\/\/\S+/.exec(out)?.[0]; assert.ok(url, 'DSH did not start: ' + out.slice(-800))
+}
+const stop = async () => { if (!dsh) return; const gone = new Promise(r => dsh.once('exit', r)); if (shell) spawnSync('taskkill', ['/pid', String(dsh.pid), '/t', '/f']); else process.kill(-dsh.pid); await gone; dsh = null }
+
+const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, locale: 'en-US' }); page.setDefaultTimeout(10000)
+const win = n => page.locator(`.wt-win[data-number="${n}"]:visible`); const see = (n, re) => win(n).filter({ hasText: re }).waitFor()
+const doc = () => page.evaluate(() => fetch('/api/worktable/state').then(r => r.json())).then(r => r.doc)
+const ask = async (n, text) => { const w = win(n); if (!await w.locator('.wt-pick textarea').count()) await w.getByLabel('New tab').click(); await w.locator('.wt-pick textarea').fill(text); await page.keyboard.press('Enter') }
+const type = async (n, text) => { await win(n).locator('.xterm').click(); await page.keyboard.type(text + '\n') }
+let failed = 0
+// Each step builds on the one before, so the run stops at the first failure.
+const step = async (name, fn) => { if (failed) return; const t = Date.now(); try { await fn(); console.log(`ok    ${name} (${Date.now() - t} ms)`) } catch (error) { failed++; console.log(`FAIL  ${name}: ${String(error.message).slice(0, 700)}`); await page.screenshot({ path: join(tmpdir(), `wt-e2e-fail-${port}.png`) }) } }
+
+try {
+  await start()
+  await page.addInitScript((spec) => { if (!localStorage.getItem('dsh.worktable.projects.v1')) localStorage.setItem('dsh.worktable.projects.v1', JSON.stringify(spec)) }, { layouts: [{ id: 'old', title: 'From 0.6', icon: '🧱', main: [{ tabs: [{ title: 'n', content: { kind: 'file', path: join(work, 'notes.md') } }], active: 0 }, { tabs: [] }] }] })
+  await page.goto(url); await page.locator('.wt-drawer').waitFor()
+  // A new home greets once; its dialog appears a moment after the page.
+  await page.getByRole('button', { name: 'Continue' }).first().click({ timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500); await page.keyboard.press('Escape'); await page.waitForTimeout(400)
+  await step('0.6 projects are imported once', async () => { await page.locator('.wt-rowName', { hasText: 'From 0.6' }).waitFor(); assert.equal(Object.keys((await doc()).projects).length, 1) })
+  await step('A project is added with a new folder and conversation', async () => {
+    await page.getByLabel('Add project').first().click(); await page.locator('.wt-modal input').first().fill('Demo'); await page.locator('.wt-folder input').fill(join(work, 'demo')); await page.locator('.wt-modal button[type=submit]').click(); await page.locator('.wt-bar:visible', { hasText: 'Demo' }).waitFor()
+  })
+  await step('A page the agent breaks twice is reported to it and replaced by the working one', async () => {
+    await ask(1, 'a counter #broken'); await win(1).frameLocator('iframe').locator('#b', { hasText: '0' }).waitFor(); await page.getByText('It loaded without errors').first().waitFor(); assert.equal(await win(1).locator('.wt-tab').count(), 1)
+  })
+  await step('A page keeps its data after a reload', async () => {
+    const b = win(1).frameLocator('iframe').locator('#b'); await b.click(); await b.click(); await page.waitForTimeout(600); await win(1).getByLabel('Reload').click(); await page.waitForTimeout(1200); assert.equal(await b.innerText(), '2')
+  })
+  await step('An answer without a result is noticed, and asking again fills the window', async () => {
+    await ask(2, 'something #chat'); await see(2, 'put nothing here'); await win(2).getByRole('button', { name: 'Ask again' }).click(); await win(2).locator('iframe').waitFor()
+  })
+  await step('A question from the agent shows in the window, the sidebar and the control room', async () => {
+    await win(2).getByRole('button', { name: 'Change it' }).click(); await win(2).locator('.wt-change input').fill('blue #ask'); await page.keyboard.press('Enter'); await see(2, 'Dark or light?')
+    await page.locator('.wt-room .wt-count').waitFor(); await page.locator('.wt-room').click(); await page.locator('.wt-cCard', { hasText: 'Dark or light?' }).click(); await page.getByText('Dark', { exact: true }).last().click(); await page.getByRole('button', { name: 'Submit' }).click()
+    await win(2).locator('.wt-askbar').waitFor({ state: 'detached' })
+  })
+  await step('Terminal: opens at once, follows the window size, survives other tabs and a page reload', async () => {
+    await win(2).getByLabel('Window actions').click(); await page.getByRole('menuitem', { name: 'Add a window below' }).click(); await ask(3, 'terminal'); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(800)
+    await type(3, 'export K=kept; tput cols'); const cols = async () => { await type(3, 'clear; echo "[$(tput cols)]"'); await page.waitForTimeout(700); return Number(/\[(\d+)\]/.exec(await win(3).innerText())?.[1]) }
+    const before = await cols(); const bar = await page.locator('.wt-split[data-dir=row]:visible').first().boundingBox(); await page.mouse.move(bar.x + bar.width / 2, bar.y + 200); await page.mouse.down(); await page.mouse.move(bar.x + 150, bar.y + 200, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(700); assert.ok(await cols() < before - 5)
+    await ask(3, 'files'); await see(3, 'w1.html'); await win(3).locator('.wt-tab button').first().click(); await type(3, 'echo "<$K>"'); await see(3, '<kept>')
+    await page.reload(); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(800); await type(3, 'echo "{$K}"'); await see(3, '{kept}')
+  })
+  await step('Changing the layout never reloads a page', async () => {
+    await page.evaluate(() => { window.loads = 0; for (const f of document.querySelectorAll('.wt-win iframe')) f.addEventListener('load', () => { window.loads++ }) })
+    await page.locator('.wt-bar:visible [aria-haspopup=menu]').click(); await page.locator('.wt-presets button').nth(4).click(); await page.waitForTimeout(900); await page.getByText('Undo').click(); await page.waitForTimeout(600); assert.equal(await page.evaluate(() => window.loads), 0)
+  })
+  await step('A Markdown file opens in the DSH preview', async () => { await ask(2, join(work, 'notes.md')); await see(2, 'Notes heading') })
+  await step('A note goes to the chat input and is not sent', async () => {
+    await page.getByLabel('Annotate').click(); const box = await win(1).locator('iframe').boundingBox(); await page.mouse.click(box.x + 40, box.y + 30); await page.locator('.wt-annotForm textarea').fill('bigger'); await page.keyboard.press('Enter'); await page.locator('[contenteditable=true]', { hasText: 'bigger' }).first().waitFor(); await page.keyboard.press('Escape')
+  })
+  await step('Closing leaves DSH as it was', async () => {
+    await page.getByLabel('Close project').click(); await page.locator('.wt-space').waitFor({ state: 'hidden' }); assert.equal(await page.locator('[data-worktable]').count(), 0); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
+  })
+  await step('After DSH restarts the projects are there and the terminal starts again by itself', async () => {
+    await stop(); await start(); await page.goto(url); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(1200); await type(3, 'echo "again-$((1+1))"'); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
+  })
+} finally { await browser.close(); await stop().catch(() => {}); model.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
+console.log(failed ? `${failed} step(s) failed` : 'end to end passed'); process.exit(failed ? 1 : 0)

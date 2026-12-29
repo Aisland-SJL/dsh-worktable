@@ -12,11 +12,13 @@
  */
 import { createContext, runInNewContext } from 'node:vm'
 
-/** 客户端 external 精确白名单——当前真实 bundle 只 require react / react/jsx-runtime。
+/** 客户端 external 精确白名单——当前真实 bundle 只 require 这四个；DSH 0.3 与 0.4 都提供。
  *  新增任何宿主依赖必须显式审核后加入此清单（防引用已删除宿主模块导致白屏）。 */
 export const CLIENT_EXTERNAL_ALLOW = [
   'react',
+  'react-dom',
   'react/jsx-runtime',
+  '@deepseek-ai/dsh-client-ui-primitives',
 ]
 
 /** 递归万能桩：任何属性访问/调用/构造都返回自身同型桩（覆盖 react 导出树与 jsx 调用）。 */
