@@ -38,6 +38,19 @@ export function place(tree: Tree, rect: Rect = { x: 0, y: 0, w: 1, h: 1 }, wins 
 }
 const pct = (n: number): string => (n * 100).toFixed(4) + '%'
 
+/**
+ * Starts a drag that crosses windows. Sandboxed pages live in their own process and swallow the pointer even when
+ * it is captured, so they must stop taking it right now: waiting for the next render is too late for a quick flick.
+ */
+function grab(e: RPointer): void {
+  e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
+  const root = document.documentElement; root.dataset.wtGrab = ''
+  const off = new AbortController()
+  const release = (): void => { delete root.dataset.wtGrab; off.abort() }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(name, release, { capture: true, signal: off.signal })
+  window.addEventListener('pointermove', (m) => { if (!m.buttons) release() }, { capture: true, signal: off.signal })
+}
+
 function Splitter({ bar, box, onSizes, onDone }: { bar: Bar; box: React.RefObject<HTMLDivElement | null>; onSizes(split: string, sizes: number[]): void; onDone(): void }): ReactNode {
   const row = bar.dir === 'row'; const drag = useRef<{ sizes: number[] } | null>(null)
   const set = (edge: number, base: number[]): void => {
@@ -51,6 +64,7 @@ function Splitter({ bar, box, onSizes, onDone }: { bar: Bar; box: React.RefObjec
   }
   const move = (e: RPointer): void => {
     if (!drag.current) return
+    if (!e.buttons) { end(); return }
     const r = box.current!.getBoundingClientRect()
     set((((row ? e.clientX - r.left : e.clientY - r.top) / (row ? r.width : r.height)) - bar.start) / bar.span, drag.current.sizes)
   }
@@ -58,7 +72,7 @@ function Splitter({ bar, box, onSizes, onDone }: { bar: Bar; box: React.RefObjec
   const edge = bar.sizes.slice(0, bar.index).reduce((a, b) => a + b, 0)
   return <div className="wt-split" data-dir={bar.dir} role="separator" tabIndex={0} aria-orientation={row ? 'vertical' : 'horizontal'} aria-valuenow={Math.round(edge * 100)} aria-label={t('调整窗口大小', 'Resize windows')}
     style={{ left: pct(bar.rect.x), top: pct(bar.rect.y), width: row ? undefined : pct(bar.rect.w), height: row ? pct(bar.rect.h) : undefined }}
-    onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { sizes: bar.sizes } }}
+    onPointerDown={(e) => { if (e.button) return; grab(e); drag.current = { sizes: bar.sizes } }}
     onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
     onDoubleClick={() => { onSizes(bar.split, bar.sizes.map(() => 1 / bar.sizes.length)); onDone() }}
     onKeyDown={(e) => {
@@ -314,7 +328,7 @@ function ProjectView({ p, shown, seat }: { p: Project; shown: boolean; seat: Sea
           <button type="button" className="wt-btn wt-small wt-primary" onClick={() => void app.newConversation(p.id)}>{t('新建对话', 'New conversation')}</button>
           <button type="button" className="wt-btn wt-small" onClick={() => app.setUi({ dialog: { kind: 'bind', id: p.id } })}>{t('选择已有对话', 'Choose one')}</button></div>
       )}
-      <div className="wt-grid" ref={box} data-resizing={live ? '' : undefined}>
+      <div className="wt-grid" ref={box}>
         {ids.map((id, i) => <Window key={id} p={p} w={p.wins[id]!} number={i + 1} rect={wins.get(id)!} shown={shown} seat={seat} solo={ids.length === 1} />)}
         {bars.map(bar => <Splitter key={bar.split + bar.index} bar={bar} box={box} onSizes={(split, sizes) => { const next = { split, sizes }; liveRef.current = next; setLive(next) }}
           onDone={() => { const v = liveRef.current; if (v) app.patchProject(p.id, x => ({ ...x, tree: resizeSplit(x.tree, v.split, v.sizes) })); setLive(null) }} />)}
@@ -365,9 +379,9 @@ export function Workspace(seat: SeatProps): ReactNode {
       {ui.recent.filter(id => id !== CONSOLE_ID && doc.projects[id]).sort().map(id => <ProjectView key={id} p={doc.projects[id]!} shown={shown && id === open} seat={seat} />)}
       {isConsole && shown && <Guard label="control room"><Console /></Guard>}
       {chat && <div className="wt-chatEdge" role="separator" aria-orientation="vertical" aria-label={t('调整对话宽度', 'Resize the chat')} data-on={dragW !== null || undefined}
-        onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDragW(chatW) }}
-        onPointerMove={(e) => { if (dragW !== null) setDragW(at(e)) }}
-        onPointerUp={(e) => { if (dragW !== null) { setChatW(at(e)); setDragW(null) } }} onPointerCancel={() => setDragW(null)}
+        onPointerDown={(e) => { if (e.button) return; grab(e); setDragW(chatW) }}
+        onPointerMove={(e) => { if (dragW !== null) setDragW(e.buttons ? at(e) : null) }}
+        onPointerUp={(e) => { if (dragW !== null) { setChatW(at(e)); setDragW(null) } }} onPointerCancel={() => setDragW(null)} onLostPointerCapture={() => setDragW(null)}
         onDoubleClick={() => setChatW(420)} />}
     </div>, column)
 }

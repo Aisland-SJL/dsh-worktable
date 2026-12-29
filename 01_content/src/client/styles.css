@@ -110,7 +110,7 @@
 .wt-root .wt-badge{display:flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .wt-errors{padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-height:45%;overflow:auto;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px}
 .wt-errors li{word-break:break-word;font-family:ui-monospace,Consolas,monospace}
-.wt-grid[data-resizing] iframe{pointer-events:none}
+:root[data-wt-grab] iframe{pointer-events:none!important}
 .wt-split{position:absolute;z-index:3;touch-action:none}
 .wt-split[data-dir=row]{width:10px;margin-left:-5px;cursor:col-resize}
 .wt-split[data-dir=col]{height:10px;margin-top:-5px;cursor:row-resize}
@@ -121,7 +121,6 @@
 .wt-chatEdge{position:absolute;top:0;bottom:0;width:10px;cursor:col-resize;z-index:6;touch-action:none}
 .wt-space[data-side=right] .wt-chatEdge{right:-5px}
 .wt-space[data-side=left] .wt-chatEdge{left:-5px}
-.wt-space:has(.wt-chatEdge[data-on]) iframe{pointer-events:none}
 .wt-drop{position:absolute;inset:0;z-index:8}
 .wt-drop i{position:absolute;inset:6px;border-radius:9px;background:color-mix(in srgb,var(--a) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--a);opacity:0;transition:inset .12s,opacity .12s;pointer-events:none}
 .wt-drop[data-zone] i{opacity:1}
