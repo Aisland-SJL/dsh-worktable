@@ -149,6 +149,13 @@ test('DSH 0.3 source fence: sandboxed pages may read preview capabilities, nothi
   for (const path of ['/api/worktable/write', '/api/worktable/preview', '/api/worktable/health', '/api/worktable/preview-staticX/a', '/']) assert.equal(admit(req(path)), undefined, path)
   assert.equal(server.sandboxedPreviewAdmission({ get: () => ({}) }, req('/api/worktable/preview-static/t/a'), 'anonymous'), undefined, 'no host fence API: do not guess')
 })
+test('DSH 0.4: the preview fence listener is registered with the prepend option object, not the removed boolean', () => {
+  const calls = []
+  const ctx = { get: () => undefined, on: (...args) => { calls.push(args) }, effect: fn => { fn(); return () => {} }, webServer: { register: () => () => {}, registerUpgrade: () => () => {} } }
+  server.apply(ctx)
+  const [, , options] = calls.find(([name]) => name === 'webserver/authorize')
+  assert.deepEqual(options, { prepend: true }, 'cordis 4.3 ignores a boolean here and the host refuses sandboxed pages first')
+})
 test('Health discloses only status; route effects and preview grants are disposed', async () => {
   const h=harness({current:undefined})
   assert.equal((await invoke(h.routes.get(server.HEALTH_PATH),undefined,'GET')).status,200)

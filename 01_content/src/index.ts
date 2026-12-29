@@ -305,7 +305,10 @@ export function sandboxedPreviewAdmission(ctx: any, request: any, policy: unknow
 
 function allowSandboxedPreviewRequests(ctx: any) {
   if (typeof ctx.on !== 'function') return
-  try { ctx.on('webserver/authorize', (request: any, policy: unknown) => sandboxedPreviewAdmission(ctx, request, policy), true) } catch {}
+  // Must run before the host's own fence. DSH 0.4 (cordis 4.3) dropped the boolean shorthand for `prepend`:
+  // passing `true` there silently appends the listener, so the host refuses sandboxed pages first.
+  // The object form works on every supported host.
+  try { ctx.on('webserver/authorize', (request: any, policy: unknown) => sandboxedPreviewAdmission(ctx, request, policy), { prepend: true }) } catch {}
 }
 
 export function apply(ctx: Context) {
