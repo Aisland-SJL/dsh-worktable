@@ -57,6 +57,13 @@ test('The number in the message still finds its window after the layout changed'
 test('Another conversation cannot reach this project; a child of this one can', async () => {
   const w = await world('1'); assert.match(await w.show({ url: 'https://a.com' }, ['other']), /not linked/); assert.match(await w.show({ url: 'https://a.com' }, ['child', 's']), /Shown/)
 })
+test('The agent arranges windows without losing what is open, and only in its own project', async () => {
+  const w = await world('1'); const tree = () => M.windowIds(w.store.get().projects.p.tree); const first = tree()[0]; await w.ask(0)
+  assert.match(await w.show({ layout: '1-2' }), /3 windows/); assert.equal(tree().length, 3); assert.equal(tree()[0], first, 'the window that asked stays first'); assert.ok(w.store.get().projects.p.wins[first].ask)
+  assert.match(await w.show({ url: 'https://a.com' }), /window 1/); assert.match(await w.show({ url: 'https://b.com', window: 3 }), /window 3/); assert.match(await w.show({ layout: '1' }), /at least 2/); assert.equal(tree().length, 3)
+  assert.match(await w.show({ layout: '2', url: 'https://c.com', window: 2 }), /2 windows[\s\S]*window 2/); assert.equal(tree().length, 2)
+  for (const bad of ['5', '0', '4-4-4', '2x2', '1-1-1-1-1']) assert.match(await w.show({ layout: bad }), /Not arranged/); assert.match(await w.show({ layout: '2' }, ['other']), /not linked/)
+})
 test('Unusable input says why and changes nothing', async () => {
   const w = await world('1'); writeFileSync(join(w.dir, 'bad.html'), '<script>let a==1</script>'); writeFileSync(join(w.dir, 'empty.html'), ' ')
   for (const [args, why] of [[{}, /exactly one/], [{ path: 'none.html' }, /no file/], [{ path: 'bad.html' }, /语法错误/], [{ path: 'empty.html' }, /empty/], [{ url: 'file:///etc/passwd' }, /only http/], [{ builtin: 'git' }, /builtin/], [{ url: 'https://a.com', window: 5 }, /no window 5/]]) assert.match(await w.show(args), why)

@@ -16,6 +16,7 @@ function answer(request) {
   const save = (name, body) => ({ tool: write.name, input: { [keys.find(k => /path/.test(k))]: `${cwd}/${name}`, [keys.find(k => /content|text/.test(k))]: body } })
   const show = path => ({ tool: 'worktable_show', input: { path, window: n } })
   const plan = [
+    ...(/#split/.test(ask) ? [{ tool: 'worktable_show', input: { layout: '2' } }] : []),
     ...(/#ask/.test(ask) ? [{ tool: 'ask_user_question', input: { questions: [{ id: 'q', question: 'Dark or light?', options: [{ label: 'Dark' }, { label: 'Light' }] }] } }] : []),
     ...(/#broken/.test(ask) ? [save(`w${n}-1.html`, PAGE.replace('let n=', 'let n==')), show(`w${n}-1.html`), save(`w${n}-2.html`, PAGE.replace('b.textContent=n;', 'missing.call();')), show(`w${n}-2.html`)] : []),
     save(`w${n}.html`, PAGE), show(`w${n}.html`),

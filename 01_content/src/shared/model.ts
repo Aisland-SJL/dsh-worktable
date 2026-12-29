@@ -80,7 +80,6 @@ export interface Doc {
 }
 
 export const CONSOLE_ID = 'wt-console'
-export const ICONS = ['🧱', '🏠', '🎓', '🚗', '✈️', '🌍', '🏥', '📚', '✏️', '⚙️', '🎨', '🎮', '🌏', '📐', '🧪', '🤖', '📦', '💬', '📈', '🎬', '🛒', '🍳', '💡', '🔗']
 
 let seq = 0
 export function uid(prefix: string): string {
@@ -122,8 +121,13 @@ export const PRESETS: { id: string; rows: number[]; ratio?: number[] }[] = [
   { id: '2-2', rows: [2, 2] },
   { id: '2-3', rows: [2, 3] },
 ]
+/** "2-1" means two windows above one. Null when it is not a layout or has too many windows. */
+export function rowsOf(layout: string): number[] | null {
+  const rows = /^[1-4](-[1-4]){0,3}$/.test(layout) ? layout.split('-').map(Number) : null
+  return rows && rows.reduce((a, b) => a + b, 0) <= MAX_WINDOWS ? rows : null
+}
 export function buildPreset(presetId: string): { tree: Tree; wins: Record<string, Win> } {
-  const def = PRESETS.find(p => p.id === presetId) ?? PRESETS[0]!
+  const def: { rows: number[]; ratio?: number[] } = PRESETS.find(p => p.id === presetId) ?? { rows: rowsOf(presetId) ?? [1] }
   const wins: Record<string, Win> = {}
   const rows = def.rows.map((n): Tree => {
     const kids = Array.from({ length: n }, () => { const w = win(); wins[w.id] = w; return leaf(w.id) })
@@ -330,7 +334,7 @@ export function cleanProject(v: any): Project | null {
   }
   const folder = str(r.folder); const sessionId = str(r.sessionId, 200)
   return {
-    id, name: str(r.name, 200) ?? '未命名', icon: str(r.icon, 32) ?? '🧱', tree, wins,
+    id, name: str(r.name, 200) ?? '未命名', icon: str(r.icon, 32) ?? 'box', tree, wins,
     chatW: num(r.chatW, 280, 1400, 420), chatSide: r.chatSide === 'left' ? 'left' : 'right',
     ...(folder && isAbs(folder) ? { folder } : {}), ...(sessionId ? { sessionId } : {}),
     ...(r.hidden === true ? { hidden: true } : {}), ...(typeof r.usedAt === 'number' ? { usedAt: r.usedAt } : {}),
@@ -339,7 +343,7 @@ export function cleanProject(v: any): Project | null {
 const cleanLink = (v: any): Link | null => {
   const r = rec(v); const id = str(r.id, 200); const href = str(r.href, 8000)
   if (!id || !href || !/^https?:\/\//i.test(href)) return null
-  return { id, href, name: str(r.name, 200) ?? href, icon: str(r.icon, 32) ?? '🔗', ...(r.hidden === true ? { hidden: true } : {}), ...(typeof r.usedAt === 'number' ? { usedAt: r.usedAt } : {}) }
+  return { id, href, name: str(r.name, 200) ?? href, icon: str(r.icon, 32) ?? 'link', ...(r.hidden === true ? { hidden: true } : {}), ...(typeof r.usedAt === 'number' ? { usedAt: r.usedAt } : {}) }
 }
 /** 0.6 stored its light default as if it had been chosen; it would turn a dark control room white. */
 const old06Plain = (x: any): boolean => (rec(x).h === -146 || rec(x).h === 214) && rec(x).s === 26 && rec(x).l === 95

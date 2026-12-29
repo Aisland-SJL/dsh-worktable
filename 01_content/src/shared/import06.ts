@@ -58,7 +58,7 @@ export function importLayout(spec: any, state: any, split: any): Project | null 
   if (left) tree = tree ? { t: 'row', id: uid('s'), kids: [left, tree], sizes: [0.28, 0.72] } : left
   if (!tree) return null
   return cleanProject({
-    id: spec.id, name: state.nameOverrides?.[spec.id] || spec.title, icon: state.iconOverrides?.[spec.id] || spec.icon || '🧱',
+    id: spec.id, name: state.nameOverrides?.[spec.id] || spec.title, icon: state.iconOverrides?.[spec.id] || spec.icon || 'box',
     folder: state.folders?.[spec.id], sessionId, tree, wins,
     chatW: Number(saved.chatW) > 0 ? Number(saved.chatW) : 420, chatSide: spec.chatSide, hidden: state.hidden?.includes?.(spec.id), usedAt: state.lastUsed?.[spec.id],
   })
@@ -86,7 +86,7 @@ export function import06(old: OldData): ImportResult | null {
     if (p) doc.projects[p.id] = p
   }
   for (const l of Array.isArray(s.shortcuts) ? s.shortcuts : []) {
-    if (typeof l?.id === 'string' && /^https?:\/\//i.test(l.href ?? '')) doc.links[l.id] = { id: l.id, name: s.nameOverrides?.[l.id] || l.name || l.href, icon: s.iconOverrides?.[l.id] || l.icon || '🔗', href: l.href }
+    if (typeof l?.id === 'string' && /^https?:\/\//i.test(l.href ?? '')) doc.links[l.id] = { id: l.id, name: s.nameOverrides?.[l.id] || l.name || l.href, icon: s.iconOverrides?.[l.id] || l.icon || 'link', href: l.href }
   }
   if (views['wt-console']?.chatSide === 'left') doc.console.chatSide = 'left'
   const guest = (id: string) => doc.projects[id] || doc.links[id] || id === 'wt-console' ? null : (doc.guests[id] ??= {})

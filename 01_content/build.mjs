@@ -6,7 +6,7 @@
  * esbuild 走 JS API；pdf.js worker 源码以字符串注入客户端 banner，
  * 运行时用 Blob URL 起 module worker（不依赖服务端路由，F5 即生效）。
  */
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +23,10 @@ const clientBanner = {
   js: "window.__ModuleLoader__.load({ id: 'dsh-worktable', factory: (require) => { var module = { exports: {} }; var exports = module.exports;",
 }
 const clientFooter = { js: 'return module.exports; } });' }
+
+// 样式以文本内联，esbuild 不会检查语法；一条写坏的规则会让整个界面失去样式
+const css = await transform(readFileSync(join(here, 'src/client/styles.css'), 'utf8'), { loader: 'css', logLevel: 'silent' })
+if (css.warnings.length) throw new Error('styles.css: ' + css.warnings.map((w) => `${w.location?.line}: ${w.text}`).join('; '))
 
 await build({
   entryPoints: [join(here, 'src/index.ts')],

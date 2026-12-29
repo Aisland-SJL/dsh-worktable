@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Menu, Toast, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Guard } from './official'
+import { Glyph } from './Glyph'
 import { CONSOLE_ID, type Link, type Project } from '../shared/model'
 import { importLayout } from '../shared/import06'
 import * as app from './app'
@@ -33,7 +34,7 @@ function Row({ item, on, onDone, drag }: { item: Item; on: boolean; onDone?(): v
     <div className="wt-row" data-on={on || undefined} data-over={over || undefined} draggable
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.name); drag.set(item.id) }}
       onDragEnd={() => { drag.set(null); setOver(false) }} onDragOver={(e) => { if (drag.from && drag.from !== item.id) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); drag.drop(item.id) }}>
-      <button type="button" className="wt-rowMain" onClick={act} aria-current={on || undefined}><span className="wt-rowIcon">{item.icon}</span><span className="wt-rowName">{item.name}</span>{p ? <Dot sid={p.sessionId} /> : <Icon.Expand size={11} />}</button>
+      <button type="button" className="wt-rowMain" onClick={act} aria-current={on || undefined}><span className="wt-rowIcon"><Glyph icon={item.icon} /></span><span className="wt-rowName">{item.name}</span>{p ? <Dot sid={p.sessionId} /> : <Icon.Expand size={11} />}</button>
       <Menu open={menu} onClose={() => setMenu(false)} portal align="end" anchor={<button type="button" className="wt-ib wt-rowMore" aria-label={t('更多', 'More') + ' ' + item.name} aria-haspopup="menu" onClick={() => setMenu(!menu)}><Icon.More size={14} /></button>}
         items={[
           { id: 'edit', label: t('设置', 'Settings'), icon: <Icon.Pen /> }, ...(p ? [{ id: 'bind', label: t('更换对话', 'Change conversation'), icon: <Icon.Chat /> }] : []),
@@ -124,7 +125,7 @@ function Sidebar({ wide, renderSlot }: { wide: boolean; renderSlot: any }): Reac
       <button type="button" className="wt-headMain" aria-expanded={!folded} onClick={wide ? fold : undefined}><strong>{t('工作台', 'Worktable')}</strong>{wide && <span className="wt-caret" data-folded={folded || undefined}><Icon.Up size={12} /></span>}{folded && wide && <Waiting />}</button>
       {many && <button type="button" className="wt-ib" aria-label={t('搜索项目', 'Search projects')} title={t('搜索项目', 'Search projects')} onClick={() => { setQuery(query === null ? '' : null); if (folded) fold() }}><Icon.Search size={14} /></button>}
       <button type="button" className="wt-ib" aria-label={t('工作台设置', 'Worktable settings')} title={t('工作台设置', 'Worktable settings')} onClick={() => { setPop(null); app.setUi({ dialog: { kind: 'settings' } }) }}><Icon.Gear size={14} /></button>
-      <button type="button" className="wt-ib" aria-label={t('添加项目', 'Add project')} title={t('添加项目', 'Add project')} onClick={() => { setPop(null); app.setUi({ dialog: { kind: 'add' } }) }}><Icon.Plus size={14} /></button>
+      <button type="button" className="wt-ib" aria-label={t('新建项目', 'New project')} title={t('新建项目', 'New project')} onClick={() => { setPop(null); app.setUi({ dialog: { kind: 'add' } }) }}><Icon.Plus size={14} /></button>
     </div>
   )
   const body = <><Problem />{query !== null && <input className="wt-find" autoFocus value={query} onChange={e => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(null) }} placeholder={t('搜索项目', 'Search projects')} aria-label={t('搜索项目', 'Search projects')} />}

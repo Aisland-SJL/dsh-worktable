@@ -4,6 +4,7 @@ import {
   baseName, buildPreset, closeTab, closeWindow, CONSOLE_ID, intentOf, isAbs, openTab, setAsk, uid, windowIds, windowNumber,
   type Doc, type Project, type Tab,
 } from '../shared/model'
+import type { Place } from './fields'
 import { import06 } from '../shared/import06'
 import { createSession, hostState, onHost, openSession, pickFolder, send, session, showMain } from './host'
 import { isZh, t } from './i18n'
@@ -110,11 +111,16 @@ export function followHost(): () => void {
 }
 
 // ── Projects ────────────────────────────────────────────────────────────────
-export async function addProject(input: { name: string; icon: string; folder: string; preset: string; sessionId?: string }): Promise<void> {
-  const folder = input.sessionId ? input.folder : (await api<{ path: string }>('/folder', { path: input.folder })).path
-  const sessionId = input.sessionId ?? await createSession(folder)
+const settle = async (place: Place): Promise<{ sessionId: string; folder?: string }> => {
+  if ('sessionId' in place) return { sessionId: place.sessionId, folder: session(place.sessionId)?.cwd }
+  const { path } = await api<{ path: string }>('/folder', { path: place.folder })
+  return { sessionId: await createSession(path), folder: path }
+}
+/** Starts with one window. The agent splits it when the request needs more, so nobody has to choose a layout first. */
+export async function addProject(input: { name: string; icon: string; place: Place }): Promise<void> {
+  const { sessionId, folder } = await settle(input.place)
   const id = uid('p')
-  const p: Project = { id, name: input.name, icon: input.icon, folder, sessionId, ...buildPreset(input.preset), chatW: 420, chatSide: 'right' }
+  const p: Project = { id, name: input.name, icon: input.icon, ...(folder ? { folder } : {}), sessionId, ...buildPreset('1'), chatW: 420, chatSide: 'right' }
   sync.edit(d => ({ ...d, projects: { ...d.projects, [id]: p }, order: [...d.order, id] }))
   await waitForSession(sessionId)
   open(id)
@@ -130,12 +136,15 @@ export async function newConversation(id: string): Promise<void> {
   const doc = sync.get().doc
   const folder = id === CONSOLE_ID ? doc.console.folder : doc.projects[id]?.folder
   const target = folder ?? await chooseFolder()
-  if (!target) return
+  if (target) await setPlace(id, { folder: target })
+}
+/** Connect a project or the control room to another conversation, new or existing. */
+export async function setPlace(id: string, place: Place): Promise<void> {
   try {
-    const sid = await createSession(target)
-    bind(id, sid, target)
-    await waitForSession(sid)
-    if (ui.open === id && beside(id) === sid) go(sid)
+    const { sessionId, folder } = await settle(place)
+    bind(id, sessionId, folder)
+    await waitForSession(sessionId)
+    if (ui.open === id && beside(id) === sessionId) go(sessionId)
   } catch (error) { toast(t('新建对话失败：', 'Could not start a conversation: ') + reason(error)) }
 }
 export function bind(id: string, sessionId: string | undefined, folder?: string): void {
@@ -257,6 +266,7 @@ export async function request(pid: string, winId: string, input: string, about?:
   if (about?.page) lines.push(t('当前页面文件：', 'Current page file: ') + about.page)
   if (about?.errors?.length) lines.push(t('页面报错：', 'Page errors:'), ...about.errors)
   lines.push(t(`（做好后用 worktable_show 放进窗口${n}）`, `(When it is ready, show it in window ${n} with worktable_show.)`))
+  if (!about && Object.keys(p.wins).length === 1) lines.push(t('（现在只有这一个窗口。如果这个需求分成几块会更好用，就用 worktable_show 的 layout 参数先排好窗口，再逐个放进去）', '(This is the only window. If the request works better in several parts, arrange the windows first with the layout parameter of worktable_show, then fill each one.)'))
   const previous = p.wins[winId]!.ask
   edit(pid, x => setAsk(x, winId, { text, sessionId: sid, at: Date.now(), n }))
   const undo = (error: string): false => {

@@ -5,6 +5,7 @@ import { CONSOLE_ID, type ConsoleLook, type Hsl } from '../shared/model'
 import * as app from './app'
 import { NOTES } from './changelog'
 import { useHost, type SessionInfo, type Status } from './host'
+import { Glyph } from './Glyph'
 import { t } from './i18n'
 import * as Icon from './icons'
 import { addMedia, BUILTIN, listMedia, removeMedia, reorderMedia, type Media } from './media'
@@ -99,7 +100,7 @@ function LookPanel({ look, dark, media, onClose }: { look: ConsoleLook; dark: bo
   )
 }
 
-export function UpdatePanel({ onClose }: { onClose?(): void }): ReactNode {
+export function UpdatePanel({ onClose, brief }: { onClose?(): void; brief?: boolean }): ReactNode {
   const doc = useDoc(); const r = useRelease(); const [copied, setCopied] = useState(false)
   return (
     <div className="wt-update">
@@ -113,7 +114,7 @@ export function UpdatePanel({ onClose }: { onClose?(): void }): ReactNode {
           <button type="button" className="wt-btn wt-small" onClick={() => window.open(r.release!.url, '_blank', 'noopener')}>{t('看说明', 'Release notes')}</button>
           <button type="button" className="wt-btn wt-small" onClick={() => { const skip = r.release!.version; sync.edit(d => ({ ...d, update: { ...d.update, skip } })) }}>{t('跳过这版', 'Skip')}</button></div>
       ) : <p className="wt-muted">{r.failed ? t('上次检查没有连上 GitHub。', 'GitHub could not be reached last time.') : t('没有更新的版本。', 'You are up to date.')}</p>}
-      <pre>{NOTES()}</pre>
+      {brief ? <details><summary>{t('这一版改了什么', 'What changed in this version')}</summary><pre>{NOTES()}</pre></details> : <pre>{NOTES()}</pre>}
       <button type="button" className="wt-btn wt-small" onClick={() => window.open(RELEASES, '_blank', 'noopener')}>{t('以往版本', 'Earlier versions')}</button>
     </div>
   )
@@ -176,17 +177,17 @@ export function Console(): ReactNode {
       <div className="wt-cScroll">
         {panel === 'update' ? <UpdatePanel onClose={() => setPanel(null)} /> : (
           !cards.length ? <div className="wt-cEmpty"><strong>{t('这里会显示每个项目的进展', 'Every project\'s progress shows up here')}</strong><p>{t('谁在工作，谁在等你回答，一眼就能看到。', 'See who is working and who is waiting for you.')}</p>
-            <button type="button" className="wt-btn wt-primary" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={14} />{t('添加项目', 'Add project')}</button></div> :
+            <button type="button" className="wt-btn wt-primary" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={14} />{t('新建项目', 'New project')}</button></div> :
           <div className="wt-cards">
             {cards.map(({ p, s, status }) => (
               <button key={p.id} type="button" className="wt-cCard" data-status={status} onClick={() => app.open(p.id)}>
-                <span className="wt-cName"><i>{p.icon}</i><b>{p.name}</b></span>
+                <span className="wt-cName"><Glyph icon={p.icon} size={18} /><b>{p.name}</b></span>
                 <span className="wt-cState"><em><i />{label(status)}</em>{status === 'busy' && s?.since ? <Timer since={s.since} /> : s && status !== 'need' ? <time>{ago(s.updatedAt)}</time> : null}</span>
                 <span className="wt-cText">{status === 'need' ? s?.question ?? t('打开对话看看它在等什么', 'Open the chat to see what it needs') : s?.last ?? (s ? s.blank ? t('还没有开始', 'Not started yet') : s.title : t('没有连接对话', 'No conversation'))}</span>
                 {status === 'busy' && s?.progress && <span className="wt-cProg"><i style={{ width: s.progress.done / s.progress.total * 100 + '%' }} /><small>{s.progress.done}/{s.progress.total}</small></span>}
               </button>
             ))}
-            <button type="button" className="wt-cCard wt-cAdd" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={20} /><span>{t('添加项目', 'Add project')}</span></button>
+            <button type="button" className="wt-cCard wt-cAdd" onClick={() => app.setUi({ dialog: { kind: 'add' } })}><Icon.Plus size={20} /><span>{t('新建项目', 'New project')}</span></button>
           </div>
         )}
       </div>

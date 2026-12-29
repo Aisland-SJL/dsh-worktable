@@ -10,6 +10,7 @@ import * as app from './app'
 import { Annotate } from './Annotate'
 import { Console } from './Console'
 import { session, useHost } from './host'
+import { Glyph } from './Glyph'
 import { t } from './i18n'
 import * as Icon from './icons'
 import { Guard, OfficialTab, type SeatProps } from './official'
@@ -115,7 +116,7 @@ function AskStatus({ p, w, compact }: { p: Project; w: Win; compact: boolean }):
 }
 
 const EXAMPLES: [string, string][] = [
-  ['做一个番茄钟，能记住今天完成了几个', 'A pomodoro timer that remembers today\'s count'],
+  ['左边放待办清单，右边放番茄钟', 'A to-do list on the left, a pomodoro timer on the right'],
   ['把这个文件夹里的 Markdown 做成可搜索的目录', 'A searchable index of the Markdown files here'],
   ['做一个待办看板，可以拖动卡片', 'A to-do board with draggable cards'],
 ]
@@ -138,10 +139,10 @@ function Picker({ p, w, number }: { p: Project; w: Win; number: number }): React
   const quick = (kind: 'terminal' | 'files'): void => { if (p.sessionId) app.show(p.id, w.id, { kind, title: '' }); else app.toast(t('先给项目连接一个对话', 'Connect a conversation to this project first')) }
   return (
     <div className="wt-pick"><div className="wt-pickIn">
-      <h3>{t(`窗口 ${number} 用来做什么？`, `What should window ${number} be?`)}</h3>
+      <h3>{Object.keys(p.wins).length === 1 ? t('你想在这里做什么？', 'What do you want to work on here?') : t(`窗口 ${number} 用来做什么？`, `What should window ${number} be?`)}</h3>
       <div className="wt-compose">
         <textarea ref={box} rows={2} value={text} disabled={busy} aria-label={t('窗口需求', 'Window request')}
-          placeholder={t('说出你想要的，或粘贴网址、文件路径', 'Describe it, or paste a web address or file path')}
+          placeholder={Object.keys(p.wins).length === 1 ? t('说出你想要的，AI 会做出来并排好窗口。也可以粘贴网址或文件路径', 'Describe it and the agent builds and arranges it. A web address or file path works too') : t('说出你想要的，或粘贴网址、文件路径', 'Describe it, or paste a web address or file path')}
           onChange={e => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go() } }} />
         <button type="button" className="wt-btn wt-primary" disabled={!text.trim() || busy} onClick={() => void go()}>{busy ? <i className="wt-spin" /> : null}{action}</button>
@@ -313,7 +314,7 @@ function ProjectView({ p, shown, seat }: { p: Project; shown: boolean; seat: Sea
   return (
     <div className="wt-project" hidden={!shown}>
       <header className="wt-bar">
-        <button type="button" className="wt-title" onClick={() => app.setUi({ dialog: { kind: 'edit', id: p.id } })} title={t('项目设置', 'Project settings')}><span>{p.icon}</span><strong>{p.name}</strong></button>
+        <button type="button" className="wt-title" onClick={() => app.setUi({ dialog: { kind: 'edit', id: p.id } })} title={t('项目设置', 'Project settings')}><Glyph icon={p.icon} size={17} /><strong>{p.name}</strong></button>
         <span className="wt-gap" />
         <Menu open={presets} onClose={() => setPresets(false)} portal align="end" anchor={<button type="button" className="wt-ib" aria-label={t('布局', 'Layout')} title={t('布局', 'Layout')} aria-haspopup="menu" onClick={() => setPresets(!presets)}><Icon.Layout /></button>}>
           <PresetGrid onPick={(id) => { setPresets(false); const before = p; app.patchProject(p.id, x => applyPreset(x, id)); app.toast(t('布局已更换', 'Layout changed'), () => app.patchProject(p.id, () => before)) }} />

@@ -3,7 +3,7 @@
  * Worktable document, never from an address in the prompt, and the result says what really happened.
  */
 import { readFile, stat } from 'node:fs/promises'
-import { baseName, closeTab, deliver, isAbs, windowIds, windowNumber, type Doc, type Project, type Tab, type Win } from '../shared/model'
+import { applyPreset, baseName, closeTab, deliver, isAbs, MAX_WINDOWS, rowsOf, windowIds, windowNumber, type Doc, type Project, type Tab, type Win } from '../shared/model'
 import type { DocStore } from './store'
 import { scriptErrors, type PageReport } from './pages'
 import { resolve } from 'node:path'
@@ -14,6 +14,8 @@ Give exactly one of:
 - path: a file. For custom UI, write ONE self-contained .html file inside the working directory first (inline CSS/JS, or files next to it), then pass its path. Other files open in the preview.
 - url: an http(s) page.
 - builtin: "terminal" or "files".
+- layout only: arrange the project's windows without showing anything.
+layout splits the project into windows: the number of windows per row, top to bottom ("2" = two side by side, "1-2" = one above two, at most ${MAX_WINDOWS}). Windows are numbered left to right, top to bottom; what is open stays open and keeps its order. Use it when the user wants several things at once or asks for another arrangement, then fill each window with its own call. For a single thing keep one window.
 HTML pages run sandboxed: localStorage works and is kept; alert/confirm/prompt, cookies and host APIs do not. For the app's look and light/dark theme add <link rel="stylesheet" href="/api/worktable/template/dshell.css"> (classes such as dshell, dshell-card, dshell-btn, dshell-list, dshell-input) or use CSS variables like var(--dsw-alias-bg-base) and var(--dsw-alias-label-primary). Make the layout fit narrow and wide panes.
 The result reports load errors: when it does, fix the file and call again.`
 
@@ -69,12 +71,34 @@ function replaceBroken(p: Project, winId: string, tab: Omit<Tab, 'id'>, broken: 
   return tab.kind === 'page' && old?.kind === 'page' && old.path !== tab.path && broken.has(old.path!) ? closeTab(p, winId, old.id) : p
 }
 
-export interface ShowArgs { window?: number; path?: string; url?: string; builtin?: string; title?: string }
+export interface ShowArgs { layout?: string; window?: number; path?: string; url?: string; builtin?: string; title?: string }
+async function arrange(store: DocStore, layout: string, lineage: readonly string[]): Promise<{ ok: boolean; text: string }> {
+  const no = (text: string): { ok: false; text: string } => ({ ok: false, text: 'Not arranged: ' + text })
+  const rows = rowsOf(layout.trim())
+  if (!rows) return no(`layout must be the windows per row, such as "2" or "1-2", with 1 to 4 per row, up to 4 rows and ${MAX_WINDOWS} windows.`)
+  const own = Object.values(store.get()!.projects).filter(p => p.sessionId && lineage.includes(p.sessionId)).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0))[0]
+  if (!own) return no('this conversation is not linked to a Worktable project.')
+  let text = ''; let ok = false
+  await store.update((d) => {
+    const p = d.projects[own.id]; if (!p) { text = 'Not arranged: the project is gone.'; return d }
+    const used = Object.values(p.wins).filter(w => w.tabs.length || w.ask).length; const count = rows.reduce((a, b) => a + b, 0)
+    if (count < used) { text = `Not arranged: ${used} windows are in use, so the layout needs at least ${used}.`; return d }
+    const next = applyPreset(p, layout.trim()); ok = true
+    text = `"${p.name}" now has ${count} window${count > 1 ? 's' : ''}: ${windowIds(next.tree).map(id => label(next, next.wins[id]!)).join('; ')}`
+    return { ...d, projects: { ...d.projects, [p.id]: next } }
+  })
+  return { ok, text }
+}
 export async function show(store: DocStore, reports: PageReports, args: ShowArgs, lineage: readonly string[], cwd: string, signal?: AbortSignal): Promise<string> {
   await store.load()
   const doc = store.get()
   if (!doc) return 'Not shown: the Worktable has not been opened yet.'
   const given = [args.path, args.url, args.builtin].filter(Boolean)
+  if (args.layout) {
+    const done = await arrange(store, args.layout, lineage)
+    if (!given.length || !done.ok) return done.text
+    return done.text + '\n' + await show(store, reports, { ...args, layout: undefined }, lineage, cwd, signal)
+  }
   if (given.length !== 1) return 'Not shown: pass exactly one of path, url or builtin.'
   const target = resolveTarget(doc, lineage, args.window)
   if ('error' in target) return 'Not shown: ' + target.error
@@ -132,6 +156,7 @@ export async function registerTool(ctx: any, store: DocStore, reports: PageRepor
         path: { type: 'string', description: 'File to show.' },
         url: { type: 'string', description: 'Web address to show.' },
         builtin: { type: 'string', enum: ['terminal', 'files'], description: 'Built-in view to show.' },
+        layout: { type: 'string', description: 'Windows per row, top to bottom, such as "2" or "1-2".' },
         window: { type: 'integer', description: 'Window number N. Optional when only one window is waiting.' },
         title: { type: 'string', description: 'Short tab title in the user\'s language.' },
       },

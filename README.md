@@ -9,12 +9,13 @@
 
 **A workbench for DeepSeek Harness.** Every project is a set of windows beside your conversation, and a control room shows all projects at a glance.
 
-> Version **1.0.0-beta.5**, a complete rewrite. It declares support for DSH 0.3.0-rc.1 up to, not including, 0.5. The full flow was tested on 0.3.0-rc.4 and 0.4.0-rc.1 in an isolated Web profile on Linux with a simulated model. Windows, macOS, Desktop and the real model have not been accepted yet. DSH below 0.3 stays on 0.6.6.
+> Version **1.0.0-beta.6**, a complete rewrite. It declares support for DSH 0.3.0-rc.1 up to, not including, 0.5. The full flow was tested on 0.3.0-rc.4 and 0.4.0-rc.1 in an isolated Web profile on Linux with a simulated model. Windows, macOS, Desktop and the real model have not been accepted yet. DSH below 0.3 stays on 0.6.6.
 
 ## What it does
 
 - **Say what a window should be.** Type "terminal", "files", a web address or a file path and it opens at once. Anything else goes to the project's conversation, and the result can only land in the window you asked for.
 - **See what went wrong.** Page errors go back to the agent to be fixed. If nothing arrived, the window says so and lets you ask again. If the agent is waiting for you, the window, the sidebar and the control room show its question.
+- **No layout to choose first.** A project needs a name and a place to work. Say what you want and the agent arranges the windows.
 - **Arrange freely.** Up to nine windows: split, resize, drag, swap, or apply a preset. A layout change never reloads content.
 - **DSH's own terminal, files and preview**, inside your windows. Terminals survive tab switches and page reloads.
 - **Point and annotate.** Click a spot in a window, write one line, and it goes into the chat input without being sent.
