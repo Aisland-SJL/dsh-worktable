@@ -56,6 +56,7 @@
     "test": "node --test ../04_test/model.test.mjs ../04_test/data.test.mjs ../04_test/pages.test.mjs ../04_test/preview-files.test.mjs ../04_test/server.test.mjs",
     "test:gate": "node client-factory-gate.test.mjs",
     "test:e2e": "node ../04_test/e2e/run.mjs",
+    "typecheck": "node typecheck.mjs",
     "verify:remote": "node verify-remote.mjs"
   },
   "peerDependencies": {
@@ -75,6 +76,10 @@
     }
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
   }
 }

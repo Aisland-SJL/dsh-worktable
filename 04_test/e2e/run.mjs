@@ -2,7 +2,7 @@
  * End to end: installs a packed plugin into a throwaway DSH home, starts that DSH and uses it in Chromium.
  *   node 04_test/e2e/run.mjs <dsh folder> <plugin.tgz>
  * <dsh folder> comes from: npm install @deepseek-ai/dsh@<version> --prefix <folder>. Playwright and pnpm must be available;
- * WT_PLAYWRIGHT=<file beside a node_modules with playwright>, WT_BROWSER=msedge to use an installed Edge.
+ * WT_PLAYWRIGHT=<file beside a node_modules with playwright>, WT_BROWSER=msedge to use an installed Edge, WT_SHOTS=<folder> for the picture of a failure.
  * Never touches the real DSH: home, port, browser profile and model are all temporary.
  */
 import assert from 'node:assert/strict'
@@ -46,7 +46,7 @@ const flick = async (at, x) => { await page.mouse.move(at.x + at.width / 2, at.y
 const crashes = []; page.on('console', m => { if (m.type() === 'error' && /slot entry crashed|\[dsh-worktable\]/.test(m.text())) crashes.push(m.text().slice(0, 300)) })
 let failed = 0
 // Each step builds on the one before, so the run stops at the first failure.
-const step = async (name, fn) => { if (failed) return; const t = Date.now(); try { await fn(); console.log(`ok    ${name} (${Date.now() - t} ms)`) } catch (error) { failed++; console.log(`FAIL  ${name}: ${String(error.message).slice(0, 700)}`); await page.screenshot({ path: join(tmpdir(), `wt-e2e-fail-${port}.png`) }) } }
+const step = async (name, fn) => { if (failed) return; const t = Date.now(); try { await fn(); console.log(`ok    ${name} (${Date.now() - t} ms)`) } catch (error) { failed++; console.log(`FAIL  ${name}: ${String(error.message).slice(0, 700)}`); await page.screenshot({ path: join(process.env.WT_SHOTS ?? tmpdir(), `wt-e2e-fail-${port}.png`) }) } }
 
 try {
   await start()

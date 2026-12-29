@@ -95,6 +95,13 @@ if (patchOk && (patchEntries[0].id !== IDENTITY || patchEntries[0].name !== IDEN
 if (!patchOk) process.exit(1)
 console.log('[release-prep] identity check passed (' + IDENTITY + ', cordis.patch.yml strict)')
 
+// ---------- 1c. 对着真实 DSH 的类型检查（beta.4 曾用到 DSH 没有导出的组件） ----------
+if (process.env.WT_DSH) {
+  const types = spawnSync(process.execPath, [join(HERE, 'typecheck.mjs')], { stdio: 'inherit' })
+  if (types.status !== 0) { console.error('[release-prep] FAIL: type check'); process.exit(1) }
+  console.log('[release-prep] type check passed')
+}
+
 // ---------- 2. 单元测试 + 构建 + 语法检查 ----------
 const TESTS = join(HERE, '..', '04_test')
 const runTests = (names, env = {}) => spawnSync(process.execPath, ['--test', ...names.map((name) => join(TESTS, name))], { cwd: HERE, stdio: 'inherit', env: { ...process.env, ...env } }).status === 0
