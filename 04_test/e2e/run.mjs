@@ -1,7 +1,8 @@
 /**
  * End to end: installs a packed plugin into a throwaway DSH home, starts that DSH and uses it in Chromium.
  *   node 04_test/e2e/run.mjs <dsh folder> <plugin.tgz>
- * <dsh folder> comes from: npm install @deepseek-ai/dsh@<version> --prefix <folder>. Playwright and pnpm must be available.
+ * <dsh folder> comes from: npm install @deepseek-ai/dsh@<version> --prefix <folder>. Playwright and pnpm must be available;
+ * WT_PLAYWRIGHT=<file beside a node_modules with playwright>, WT_BROWSER=msedge to use an installed Edge.
  * Never touches the real DSH: home, port, browser profile and model are all temporary.
  */
 import assert from 'node:assert/strict'
@@ -19,7 +20,9 @@ const root = mkdtempSync(join(tmpdir(), 'wt-e2e-')); const work = join(root, 'wo
 const port = await new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => done(p)) }) })
 const model = await startModel()
 const env = { ...process.env, DSH_HOME: join(root, 'home'), DEEPSEEK_API_KEY: 'sk-test', DEEPSEEK_BASE_URL: model.url, NO_PROXY: '127.0.0.1,localhost', PATH: [join(resolve(dshDir), 'node_modules', '.bin'), process.env.PATH].join(delimiter) }
-const shell = process.platform === 'win32'; let dsh; let url; let out = ''
+const shell = process.platform === 'win32'; const sh = shell
+  ? { keep: "$K='kept'", width: 'clear; echo "[$($Host.UI.RawUI.WindowSize.Width)]"', sum: 'echo "again-$(1+1)"' }
+  : { keep: 'export K=kept', width: 'clear; echo "[$(tput cols)]"', sum: 'echo "again-$((1+1))"' }; let dsh; let url; let out = ''
 const plugin = join(root, 'plugin.tgz'); copyFileSync(tgz, plugin)
 const added = spawnSync('dsh', ['plugin', '--profile', 'web', 'add', 'file:' + plugin], { env, shell, encoding: 'utf8' }); assert.equal(added.status, 0, added.stdout + added.stderr)
 async function start() {
@@ -28,7 +31,7 @@ async function start() {
 }
 const stop = async () => { if (!dsh) return; const gone = new Promise(r => dsh.once('exit', r)); if (shell) spawnSync('taskkill', ['/pid', String(dsh.pid), '/t', '/f']); else process.kill(-dsh.pid); await gone; dsh = null }
 
-const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, locale: 'en-US' }); page.setDefaultTimeout(10000)
+const browser = await chromium.launch(process.env.WT_BROWSER ? { channel: process.env.WT_BROWSER } : {}); const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, locale: 'en-US' }); page.setDefaultTimeout(10000)
 const win = n => page.locator(`.wt-win[data-number="${n}"]:visible`); const see = (n, re) => win(n).filter({ hasText: re }).waitFor()
 const doc = () => page.evaluate(() => fetch('/api/worktable/state').then(r => r.json())).then(r => r.doc)
 const ask = async (n, text) => { const w = win(n); if (!await w.locator('.wt-pick textarea').count()) await w.getByLabel('New tab').click(); await w.locator('.wt-pick textarea').fill(text); await page.keyboard.press('Enter') }
@@ -63,7 +66,7 @@ try {
   })
   await step('Terminal: opens at once, follows the window size, survives other tabs and a page reload', async () => {
     await win(2).getByLabel('Window actions').click(); await page.getByRole('menuitem', { name: 'Add a window below' }).click(); await ask(3, 'terminal'); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(800)
-    await type(3, 'export K=kept; tput cols'); const cols = async () => { await type(3, 'clear; echo "[$(tput cols)]"'); await page.waitForTimeout(700); return Number(/\[(\d+)\]/.exec(await win(3).innerText())?.[1]) }
+    await type(3, sh.keep); const cols = async () => { await type(3, sh.width); await page.waitForTimeout(700); return Number(/\[(\d+)\]/.exec(await win(3).innerText())?.[1]) }
     const before = await cols(); const bar = await page.locator('.wt-split[data-dir=row]:visible').first().boundingBox(); await page.mouse.move(bar.x + bar.width / 2, bar.y + 200); await page.mouse.down(); await page.mouse.move(bar.x + 150, bar.y + 200, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(700); assert.ok(await cols() < before - 5)
     await ask(3, 'files'); await see(3, 'w1.html'); await win(3).locator('.wt-tab button').first().click(); await type(3, 'echo "<$K>"'); await see(3, '<kept>')
     await page.reload(); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(800); await type(3, 'echo "{$K}"'); await see(3, '{kept}')
@@ -80,7 +83,7 @@ try {
     await page.getByLabel('Close project').click(); await page.locator('.wt-space').waitFor({ state: 'hidden' }); assert.equal(await page.locator('[data-worktable]').count(), 0); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
   })
   await step('After DSH restarts the projects are there and the terminal starts again by itself', async () => {
-    await stop(); await start(); await page.goto(url); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(1200); await type(3, 'echo "again-$((1+1))"'); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
+    await stop(); await start(); await page.goto(url); await win(3).locator('.xterm').waitFor(); await page.waitForTimeout(1200); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
   })
 } finally { await browser.close(); await stop().catch(() => {}); model.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
 console.log(failed ? `${failed} step(s) failed` : 'end to end passed'); process.exit(failed ? 1 : 0)
