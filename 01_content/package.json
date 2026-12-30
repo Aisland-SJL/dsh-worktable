@@ -1,7 +1,7 @@
 {
   "name": "dsh-worktable",
   "description": "工作台 Worktable：DeepSeek Harness 侧边栏的 agent 级项目容器（应用抽屉）",
-  "version": "0.6.6",
+  "version": "1.0.0-beta.7",
   "repository": {
     "type": "git",
     "url": "https://github.com/Aisland-SJL/dsh-worktable.git",
@@ -9,7 +9,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": "0.2.0-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.5 || >=0.3.0-rc.1 <0.4.0 || >=0.3.1-0 <0.4.0 || >=0.3.2-0 <0.4.0 || >=0.3.3-0 <0.4.0 || >=0.3.4-0 <0.4.0 || >=0.3.5-0 <0.4.0 || >=0.3.6-0 <0.4.0 || >=0.3.7-0 <0.4.0 || >=0.3.8-0 <0.4.0 || >=0.3.9-0 <0.4.0 || >=0.4.0-rc.1 <0.5.0 || >=0.4.1-0 <0.5.0 || >=0.4.2-0 <0.5.0 || >=0.4.3-0 <0.5.0 || >=0.4.4-0 <0.5.0 || >=0.4.5-0 <0.5.0 || >=0.4.6-0 <0.5.0 || >=0.4.7-0 <0.5.0 || >=0.4.8-0 <0.5.0 || >=0.4.9-0 <0.5.0"
+    "dsh": ">=0.3.0-rc.1 <0.4.0 || >=0.3.1-0 <0.4.0 || >=0.3.2-0 <0.4.0 || >=0.3.3-0 <0.4.0 || >=0.3.4-0 <0.4.0 || >=0.3.5-0 <0.4.0 || >=0.3.6-0 <0.4.0 || >=0.3.7-0 <0.4.0 || >=0.3.8-0 <0.4.0 || >=0.3.9-0 <0.4.0 || >=0.4.0-rc.1 <0.5.0 || >=0.4.1-0 <0.5.0 || >=0.4.2-0 <0.5.0 || >=0.4.3-0 <0.5.0 || >=0.4.4-0 <0.5.0 || >=0.4.5-0 <0.5.0 || >=0.4.6-0 <0.5.0 || >=0.4.7-0 <0.5.0 || >=0.4.8-0 <0.5.0 || >=0.4.9-0 <0.5.0"
   },
   "license": "MIT",
   "type": "module",
@@ -40,13 +40,8 @@
       ]
     },
     "compatibility": {
-      "dsh": "0.2.0-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.5 || >=0.3.0-rc.1 <0.4.0 || >=0.3.1-0 <0.4.0 || >=0.3.2-0 <0.4.0 || >=0.3.3-0 <0.4.0 || >=0.3.4-0 <0.4.0 || >=0.3.5-0 <0.4.0 || >=0.3.6-0 <0.4.0 || >=0.3.7-0 <0.4.0 || >=0.3.8-0 <0.4.0 || >=0.3.9-0 <0.4.0 || >=0.4.0-rc.1 <0.5.0 || >=0.4.1-0 <0.5.0 || >=0.4.2-0 <0.5.0 || >=0.4.3-0 <0.5.0 || >=0.4.4-0 <0.5.0 || >=0.4.5-0 <0.5.0 || >=0.4.6-0 <0.5.0 || >=0.4.7-0 <0.5.0 || >=0.4.8-0 <0.5.0 || >=0.4.9-0 <0.5.0",
+      "dsh": ">=0.3.0-rc.1 <0.4.0 || >=0.3.1-0 <0.4.0 || >=0.3.2-0 <0.4.0 || >=0.3.3-0 <0.4.0 || >=0.3.4-0 <0.4.0 || >=0.3.5-0 <0.4.0 || >=0.3.6-0 <0.4.0 || >=0.3.7-0 <0.4.0 || >=0.3.8-0 <0.4.0 || >=0.3.9-0 <0.4.0 || >=0.4.0-rc.1 <0.5.0 || >=0.4.1-0 <0.5.0 || >=0.4.2-0 <0.5.0 || >=0.4.3-0 <0.5.0 || >=0.4.4-0 <0.5.0 || >=0.4.5-0 <0.5.0 || >=0.4.6-0 <0.5.0 || >=0.4.7-0 <0.5.0 || >=0.4.8-0 <0.5.0 || >=0.4.9-0 <0.5.0",
       "dshReleases": {
-        "0.2.0-rc.2": "compatible",
-        "0.2.1-rc.3": "compatible",
-        "0.2.1-rc.5": "compatible",
-        "0.2.2-rc.1": "compatible",
-        "0.2.2-rc.5": "compatible",
         "0.3.0-rc.1": "compatible",
         "0.3.0-rc.2": "compatible",
         "0.3.0-rc.4": "compatible",
@@ -58,15 +53,10 @@
     "build": "node build.mjs",
     "check": "node --check lib/index.js && node --check lib/client.js",
     "pack": "node release-prep.mjs",
+    "test": "node --test ../04_test/model.test.mjs ../04_test/data.test.mjs ../04_test/pages.test.mjs ../04_test/preview-files.test.mjs ../04_test/server.test.mjs",
     "test:gate": "node client-factory-gate.test.mjs",
-    "test:sidebar": "node ../04_test/sidebar-popup.test.mjs",
-    "test:input": "node ../04_test/host-input.test.mjs",
-    "test:session": "node ../04_test/session-compat.test.mjs",
-    "test:details": "node ../04_test/session-details.test.mjs",
-    "test:update": "node ../04_test/update-check.test.mjs",
-    "test:transport": "node ../04_test/host-transport.test.mjs",
-    "test:widget": "node ../04_test/widget-mount.test.mjs",
-    "test:security": "node --test ../04_test/request-auth.test.mjs ../04_test/preview-files.test.mjs ../04_test/sandboxed-frame.test.mjs",
+    "test:e2e": "node ../04_test/e2e/run.mjs",
+    "typecheck": "node typecheck.mjs",
     "verify:remote": "node verify-remote.mjs"
   },
   "peerDependencies": {
@@ -86,9 +76,10 @@
     }
   },
   "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "esbuild": "^0.25.0",
-    "highlight.js": "^11.12.0",
-    "markdown-it": "^15.0.0",
-    "xterm": "^5.3.0"
+    "typescript": "^5.9.0"
   }
 }

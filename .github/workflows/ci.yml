@@ -1,0 +1,55 @@
+# Runs the same checks as before a release: unit tests, build, package contents, installation, types,
+# and the whole flow in real DSH versions with a local stand-in for the model. No keys, nothing is published.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: ${{ matrix.os }}, DSH ${{ matrix.dsh }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        dsh: [0.3.0-rc.4, 0.4.0-rc.1]
+    defaults:
+      run:
+        shell: bash
+        working-directory: 01_content
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: The built files in lib/ belong to these sources
+        if: runner.os == 'Linux'
+        run: npm run build && git diff --exit-code -- lib
+      - name: Install DSH, pnpm and a browser
+        run: |
+          npm install --global pnpm@10
+          npm install --prefix "$RUNNER_TEMP/dsh" "@deepseek-ai/dsh@${{ matrix.dsh }}"
+          npm install --prefix "$RUNNER_TEMP/browser" playwright@1
+          if [ "$RUNNER_OS" = Linux ]; then "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium; fi
+      - name: All checks, and the whole flow in DSH ${{ matrix.dsh }}
+        env:
+          WT_BROWSER: ${{ runner.os == 'Windows' && 'msedge' || '' }}
+        run: WT_DSH="$RUNNER_TEMP/dsh" WT_PLAYWRIGHT="$RUNNER_TEMP/browser/x.js" WT_SHOTS="$RUNNER_TEMP/shots" npm run pack
+      - name: Keep the picture of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-${{ matrix.os }}-${{ matrix.dsh }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

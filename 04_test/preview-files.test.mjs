@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import { test, after, afterEach } from 'node:test'
 import { createRequire } from 'node:module'
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync, renameSync, truncateSync, unlinkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, writeFileSync, mkdirSync, rmSync, symlinkSync, renameSync, truncateSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 const require=createRequire(new URL('../01_content/package.json',import.meta.url))
 const {build}=require('esbuild')
-const temp=mkdtempSync(join(tmpdir(),'wt-preview-test-'))
+const temp=realpathSync.native(mkdtempSync(join(tmpdir(),'wt-preview-test-')))
 after(()=>rmSync(temp,{recursive:true,force:true}))
 // Instrument filesystem scheduling only in the test bundle; production has no hooks.
 afterEach(()=>{ delete globalThis.__wtPreviewHooks })
 await build({
-  entryPoints:[fileURLToPath(new URL('../01_content/src/previewFiles.ts',import.meta.url))],
+  entryPoints:[fileURLToPath(new URL('../01_content/src/server/previewFiles.ts',import.meta.url))],
   bundle:true,platform:'node',format:'esm',outfile:join(temp,'preview.mjs'),
   plugins:[{name:'filesystem-race-fixture',setup(build){
     build.onResolve({filter:/^node:fs\/promises$/},args=>args.namespace==='race-fixture'?undefined:{path:args.path,namespace:'race-fixture'})
