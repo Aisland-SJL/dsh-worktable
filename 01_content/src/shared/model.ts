@@ -219,6 +219,8 @@ export function swapWindows(p: Project, a: string, b: string): Project {
 const editWin = (p: Project, id: string, fn: (w: Win) => Win): Project =>
   p.wins[id] ? { ...p, wins: { ...p.wins, [id]: fn(p.wins[id]!) } } : p
 
+/** One folder can be written with either slash, with another case, or with a slash at the end. */
+export const samePath = (a?: string, b?: string): boolean => { const k = (s: string): string => s.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase(); return !!a && !!b && k(a) === k(b) }
 const sameTarget = (a: Tab, b: Omit<Tab, 'id'>): boolean =>
   a.kind === b.kind && (a.kind === 'page' || a.kind === 'file' ? a.path === b.path : a.kind === 'web' ? a.url === b.url : a.kind === 'files' && a.sessionId === b.sessionId)
 

@@ -110,7 +110,7 @@ try {
     const old = page.locator('.wt-opt.wt-old'); const box = () => page.locator('.wt-dialog').boundingBox()
     await page.getByLabel('New project').first().click(); const size = await box(); await page.locator('.wt-dialog input').first().fill('Second')
     await page.getByLabel('Choose an icon').first().click(); await page.locator('.wt-popup input').fill('rocket'); await page.locator('.wt-glyphs button').first().click(); await page.getByRole('radio', { name: 'orange' }).click(); await page.keyboard.press('Escape'); await page.locator('.wt-popup').waitFor({ state: 'detached' }); await page.locator('.wt-dialog').waitFor()
-    await page.locator('.wt-dialog button.wt-box').click(); await page.locator('.wt-popup input').fill('no such conversation'); await page.getByText('No conversations found').waitFor(); await page.locator('.wt-popup input').fill('demo'); await old.first().click(); await page.locator('.wt-popup').waitFor({ state: 'detached' }); assert.deepEqual(await box(), size, 'the dialog changed its size')
+    await page.locator('.wt-dialog button.wt-box').click(); await page.locator('.wt-popup input').fill('no such conversation'); await page.getByText('Nothing found').waitFor(); await page.locator('.wt-popup input').fill('demo'); await old.first().click(); await page.locator('.wt-popup').waitFor({ state: 'detached' }); assert.deepEqual(await box(), size, 'the dialog changed its size')
     await page.getByRole('button', { name: 'Create project' }).click(); await page.locator('.wt-bar:visible', { hasText: 'Second' }).waitFor(); await page.waitForTimeout(700); const second = Object.values((await doc()).projects).find(p => p.name === 'Second'); assert.equal(second.sessionId, sid); assert.equal(second.icon, 'rocket:orange')
     await more('Second', 'Change conversation'); await old.first().click(); await page.locator('.wt-modal').waitFor({ state: 'detached' }); await more('Second', 'Settings'); await page.locator('.wt-dialog button.wt-box').click(); await old.first().waitFor(); await page.keyboard.press('Escape'); await page.locator('.wt-popup').waitFor({ state: 'detached' }); await shut()
     // Windows and macOS show the system's own folder window here, on the screen of whoever runs this.
@@ -118,6 +118,13 @@ try {
     await page.setViewportSize({ width: 1500, height: 560 }); await page.getByLabel('Worktable settings').click(); const top = await box(); assert.ok(top.y >= 0 && top.y + top.height <= 560, 'the settings do not fit a low window'); await page.getByText('Add a web address to the sidebar').click(); await page.getByText('Defaults to the address').or(page.getByPlaceholder('Defaults to the address')).waitFor(); await shut(); await page.setViewportSize({ width: 1500, height: 900 })
     await page.locator('.wt-room').click(); await page.getByLabel('Appearance').first().click(); await page.locator('.wt-look').waitFor(); await page.getByLabel('Updates').first().click(); await page.getByText('Check daily').waitFor(); await page.getByLabel('Add a chat').click(); await old.first().waitFor(); await shut(); await page.getByLabel('Close control room').click()
     await more('Second', 'Delete…'); await page.locator('.wt-del').waitFor(); await page.getByText('Another project uses it').first().waitFor(); await page.locator('.wt-destroy').click(); await page.locator('.wt-row', { hasText: 'Second' }).waitFor({ state: 'detached' })
+  })
+  await step('The place menu lists the folders of the DSH sidebar, under the same names', async () => {
+    await create('Home', join(work, 'default-workspace')); const spaces = page.locator('.wt-opt.wt-in')
+    await page.getByLabel('New project').first().click(); await page.locator('.wt-dialog button.wt-box', { hasText: 'Default workspace' }).click(); await spaces.first().waitFor()
+    const names = await spaces.locator('b').allInnerTexts(); assert.ok(names.includes('demo') && names.includes('Default workspace'), names.join()); const at = []; for (const n of names) at.push((await page.getByText(n, { exact: true }).first().boundingBox()).y); assert.deepEqual(at, [...at].sort((a, b) => a - b), 'not in the order of the sidebar: ' + names); assert.equal(await spaces.and(page.locator('[aria-pressed=true]')).innerText().then(x => x.split('\n')[0]), 'Default workspace')
+    await spaces.filter({ hasText: 'demo' }).click(); await page.locator('.wt-dialog input').first().fill('Fresh chat'); await page.getByRole('button', { name: 'Create project' }).click(); await page.locator('.wt-bar:visible', { hasText: 'Fresh chat' }).waitFor(); await page.waitForTimeout(700)
+    const all = Object.values((await doc()).projects); const by = n => all.find(p => p.name === n); assert.equal(by('Fresh chat').folder, by('Demo').folder); assert.notEqual(by('Fresh chat').sessionId, by('Demo').sessionId)
   })
   await step('Deleting a project can take its conversation and folder with it, and leaves nothing in the sidebar', async () => {
     const dir = join(work, 'trash-me'); const row = page.locator('.wt-row', { hasText: 'Trash me' }); const add = () => create('Trash me', dir)
@@ -130,7 +137,7 @@ try {
     await entry.waitFor({ state: 'detached' }); await page.locator('.wt-rowMain', { hasText: 'Demo' }).click(); await win(1).waitFor()
   })
   await step('After DSH restarts nothing of the deleted conversation is left on disk (DSH 0.4), the projects are there and the terminal starts again by itself', async () => {
-    await stop(); await start(); if (erases) for (let i = 0; stored(trashed).length; i++) { assert.ok(i < 40, 'left: ' + stored(trashed)); await new Promise(r => setTimeout(r, 250)) } await page.goto(url); await ready(3); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 2)
+    await stop(); await start(); if (erases) for (let i = 0; stored(trashed).length; i++) { assert.ok(i < 40, 'left: ' + stored(trashed)); await new Promise(r => setTimeout(r, 250)) } await page.goto(url); await ready(3); await type(3, sh.sum); await see(3, 'again-2'); assert.equal(Object.keys((await doc()).projects).length, 4)
   })
   await step('No part of the Worktable crashed on the way', async () => { assert.deepEqual(crashes, []) })
 } finally { await browser.close(); await stop().catch(() => {}); model.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }

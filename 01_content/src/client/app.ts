@@ -114,7 +114,7 @@ export function followHost(): () => void {
 const settle = async (place: Place): Promise<{ sessionId: string; folder?: string }> => {
   if ('sessionId' in place) return { sessionId: place.sessionId, folder: session(place.sessionId)?.cwd }
   const { path } = await api<{ path: string }>('/folder', { path: place.folder })
-  return { sessionId: await createSession(path), folder: path }
+  return { sessionId: await createSession(path, place.workspaceId), folder: path }
 }
 /** Starts with one window. The agent splits it when the request needs more, so nobody has to choose a layout first. */
 export async function addProject(input: { name: string; icon: string; place: Place }): Promise<void> {

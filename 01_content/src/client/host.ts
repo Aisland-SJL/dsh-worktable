@@ -1,5 +1,6 @@
 /** The only file that touches DSH services. Everything else asks this module. */
 import { useSyncExternalStore } from 'react'
+import { baseName, samePath } from '../shared/model'
 import { setLanguage, t } from './i18n'
 
 export type Status = 'busy' | 'need' | 'done' | 'idle'
@@ -18,11 +19,13 @@ export interface SessionInfo {
   blank: boolean
   child: boolean
 }
-export interface HostState { sessions: ReadonlyMap<string, SessionInfo>; current: string | null; panel: string | null; ready: boolean; lang: string; dark: boolean; themeRev: number }
+/** A folder in the DSH sidebar, under the name shown there. */
+export interface WorkspaceInfo { id: string; name: string; path: string }
+export interface HostState { workspaces: readonly WorkspaceInfo[]; archived: ReadonlySet<string>; sessions: ReadonlyMap<string, SessionInfo>; current: string | null; panel: string | null; ready: boolean; lang: string; dark: boolean; themeRev: number }
 
 let ctx: any = null
 const live: { ui?: any; layout?: any; workspaces?: any; status?: any; pending?: any; theme?: any } = {}
-let state: HostState = { sessions: new Map(), current: null, panel: null, ready: false, lang: 'zh', dark: true, themeRev: 0 }
+let state: HostState = { workspaces: [], archived: new Set(), sessions: new Map(), current: null, panel: null, ready: false, lang: 'zh', dark: true, themeRev: 0 }
 const listeners = new Set<() => void>()
 const subscribe = (fn: () => void): (() => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 export const hostState = (): HostState => state
@@ -68,6 +71,14 @@ function describe(row: any, status: any, pending: any): SessionInfo {
   }
 }
 
+const DEFAULT = 'default-workspace'
+/** DSH stores its first folder under a fixed title and translates it when it shows it. */
+function defaultName(): string {
+  try { const s = ctx.locale.bind('workspace')('workspace.defaultName'); if (typeof s === 'string' && s && s !== 'workspace.defaultName') return s } catch { /* ours below */ }
+  return t('默认工作区', 'Default workspace')
+}
+const folders: { items: any; lang: string } = { items: null, lang: '' }
+
 function read(): void {
   const list = ctx?.sessions?.list?.getSnapshot?.()
   if (!list) return
@@ -88,9 +99,12 @@ function read(): void {
   const panel = live.layout?.panelInfo?.getSnapshot?.()?.activePanelId ?? null
   const lang = ctx.locale?.getSnapshot?.()?.active ?? 'zh'
   const ready = list.phase === 'ready'
-  if (!changed && current === state.current && panel === state.panel && lang === state.lang && ready === state.ready) return
+  const spaces = live.workspaces?.list?.getSnapshot?.(); const items = spaces?.items ?? []; const gone = spaces?.archivedSessionIds ?? []
+  const moved = items !== folders.items && !!spaces || lang !== folders.lang; const hid = gone.length !== state.archived.size || gone.some((id: string) => !state.archived.has(id))
+  if (!moved && !hid && !changed && current === state.current && panel === state.panel && lang === state.lang && ready === state.ready) return
   setLanguage(lang)
-  state = { ...state, sessions: changed ? sessions : state.sessions, current, panel, lang, ready }
+  if (moved) { folders.items = spaces ? items : null; folders.lang = lang }
+  state = { ...state, ...(moved ? { workspaces: items.map((w: any) => ({ id: w.workspaceId, path: w.path, name: w.title === DEFAULT ? defaultName() : w.title || baseName(w.path) })) } : {}), ...(hid ? { archived: new Set<string>(gone) } : {}), sessions: changed ? sessions : state.sessions, current, panel, lang, ready }
   for (const fn of [...listeners]) fn()
 }
 /** Several services change in one tick; describe the result once. */
@@ -121,7 +135,7 @@ export function connectHost(client: any): void {
   for (const key of ['uiSession.sessionStatus', 'uiSession:sessionStatus']) use(key, (s, v) => { live.status = v; follow(s, v, 'status') })
   use('layout', (s, v) => { live.layout = v; follow(s, v.panelInfo, 'panel') })
   use('uiWorkspace', (_s, v) => { live.ui = v })
-  use('workspaces', (_s, v) => { live.workspaces = v })
+  use('workspaces', (s, v) => { live.workspaces = v; follow(s, v.list, 'folders') })
   ctx.effect(() => {
     let timer = 0
     const later = (): void => { clearTimeout(timer); timer = window.setTimeout(readTheme, 60) }
@@ -143,7 +157,11 @@ export function openSession(id: string): void {
 }
 export const showMain = (): void => { live.layout?.selectPanel?.(null) }
 
-export async function createSession(folder: string): Promise<string> {
+/** The name a folder has in the DSH sidebar, or its own when it is not listed there. */
+export const folderName = (path: string, id?: string): string => (state.workspaces.find(w => w.id === id) ?? state.workspaces.find(w => samePath(w.path, path)))?.name ?? baseName(path)
+
+export async function createSession(folder: string, listed?: string): Promise<string> {
+  if (listed && state.workspaces.some(w => w.id === listed)) return ctx.sessions.create({ workspaceId: listed })
   if (!live.workspaces?.create) throw new Error('DSH workspaces unavailable')
   const workspace = await live.workspaces.create({ path: folder })
   const workspaceId = workspace?.workspaceId ?? workspace?.id

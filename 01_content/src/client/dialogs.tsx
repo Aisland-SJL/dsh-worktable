@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Guard } from './official'
-import { baseName, CONSOLE_ID, uid, type Project } from '../shared/model'
+import { CONSOLE_ID, samePath, uid, type Project } from '../shared/model'
 import { FolderBrowser, NameField, PlaceField, PlacePanel, type Place } from './fields'
 import { Glyph, ICON_DEFAULT } from './Glyph'
 import * as app from './app'
 import { UpdatePanel } from './Console'
-import { session, useHost } from './host'
+import { folderName, session, useHost } from './host'
 import { t } from './i18n'
 import { sync, useDoc } from './sync'
 
@@ -16,8 +16,8 @@ const said = (e: any): string => String(e?.message ?? e)
 function AddDialog(): ReactNode {
   const host = useHost()
   const [name, setName] = useState(''); const [icon, setIcon] = useState(ICON_DEFAULT); const [busy, setBusy] = useState(false); const [error, setError] = useState('')
-  const [place, setPlace] = useState<Place | undefined>(() => { const cwd = host.current && host.sessions.get(host.current)?.cwd; return cwd ? { folder: cwd } : undefined })
-  const auto = !place ? '' : 'folder' in place ? baseName(place.folder) : session(place.sessionId)?.title ?? ''
+  const [place, setPlace] = useState<Place | undefined>(() => { const cwd = host.current && host.sessions.get(host.current)?.cwd; const w = (cwd ? host.workspaces.find(x => samePath(x.path, cwd)) : undefined) ?? (cwd ? undefined : host.workspaces[0]); return w ? { folder: w.path, workspaceId: w.id } : cwd ? { folder: cwd } : undefined })
+  const auto = !place ? '' : 'folder' in place ? folderName(place.folder, place.workspaceId) : session(place.sessionId)?.title ?? ''
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault(); if (busy) return
     if (!place) { setError(t('先选择一个文件夹或对话', 'Choose a folder or a conversation first')); return }
@@ -111,9 +111,8 @@ function DeleteDialog({ p }: { p: Project }): ReactNode {
   useEffect(() => { void app.removeInfo(p.id).then(setInfo, e => setError(said(e))) }, [p.id])
   const own = session(p.sessionId)
   const inUse = new Set([...Object.values(doc.projects).filter(x => x.id !== p.id).map(x => x.sessionId), doc.console.sessionId])
-  const same = (a?: string, b?: string): boolean => !!a && !!b && a.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase() === b.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase()
   const shared = !!p.sessionId && inUse.has(p.sessionId)
-  const rest = [...host.sessions.values()].filter(s => !s.child && s.id !== p.sessionId && !inUse.has(s.id) && same(s.cwd, p.folder))
+  const rest = [...host.sessions.values()].filter(s => !s.child && s.id !== p.sessionId && !inUse.has(s.id) && samePath(s.cwd, p.folder))
   const others = rest.filter(s => !s.blank); const folder = info?.folder; const canChat = !!own && !shared && !!info?.mode
   const withChat = canChat && (chat || files); const forever = info?.mode === 'delete'
   const go = async (): Promise<void> => {
